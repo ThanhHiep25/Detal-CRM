@@ -8,10 +8,7 @@ import {
 	DialogTitle,
 	Grid,
 	IconButton,
-	Paper,
-	Stack,
 	TextField,
-	Chip,
 	Typography,
 	MenuItem,
 	Select,
@@ -20,7 +17,7 @@ import {
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import AddIcon from '@mui/icons-material/Add';
+import { Building2, Plus, Download, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import { BranchAPI, Branch, BranchStatus } from '../../services/branches';
@@ -172,66 +169,171 @@ export default function BranchListPage() {
 		URL.revokeObjectURL(url);
 	};
 
+	const filteredBranches = branches.filter(b => {
+		const t = filterText.trim().toLowerCase();
+		if (t) {
+			if (!b.name?.toLowerCase().includes(t) && !(b.code || '').toLowerCase().includes(t)) return false;
+		}
+		if (filterStatus !== 'ALL' && String(b.status || '').toUpperCase() !== String(filterStatus).toUpperCase()) return false;
+		return true;
+	});
+
+	const activeCount = branches.filter(b => String(b.status || '').toUpperCase() === 'ACTIVE').length;
+	const inactiveCount = branches.length - activeCount;
+
 	return (
-		<div className="p-4 bg-white rounded-xl ">
-			<div className="bg-gradient-to-r mb-5 from-blue-500 via-indigo-500 to-cyan-500 text-white rounded-2xl shadow-lg p-6 flex flex-col gap-2">
-				<div className="flex flex-wrap items-center justify-between gap-4">
-					<div>
-						<p className="uppercase text-xs tracking-[0.2em] opacity-80">Quản lý</p>
-						<Typography variant="h5" fontWeight="bold" className="text-white">Danh sách chi nhánh</Typography>
+		<div className="w-full space-y-5">
+			{/* Header Section */}
+			<div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+				<div className="flex items-center gap-3.5">
+					<div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+						<Building2 className="w-5 h-5" />
 					</div>
-					<Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Tạo mới</Button>
+					<div>
+						<h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Danh sách chi nhánh</h1>
+						<p className="text-slate-500 text-sm mt-0.5">Quản lý hệ thống cơ sở phòng khám, địa chỉ và trạng thái hoạt động</p>
+					</div>
+				</div>
+				<button
+					onClick={openCreate}
+					className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium shadow-sm transition-colors self-start md:self-auto"
+				>
+					<Plus className="w-4 h-4" />
+					Thêm chi nhánh
+				</button>
+			</div>
+
+			{/* KPI Summary */}
+			<div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+				<div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+					<div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng chi nhánh</div>
+					<div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{branches.length}</div>
+				</div>
+				<div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+					<div className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Đang hoạt động</div>
+					<div className="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">{activeCount}</div>
+				</div>
+				<div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+					<div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Tạm ngừng</div>
+					<div className="text-2xl font-bold text-slate-700 mt-1 tabular-nums">{inactiveCount}</div>
 				</div>
 			</div>
 
-			<Paper sx={{ p: 2 }}>
-				<Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
-					<TextField size="small" placeholder="Tìm kiếm theo tên" value={filterText} onChange={(e) => setFilterText(e.target.value)} sx={{ minWidth: 240 }} />
-					<FormControl size="small" sx={{ minWidth: 160 }}>
-						<InputLabel id="filter-status-label">Trạng thái</InputLabel>
-						<Select labelId="filter-status-label" label="Trạng thái" value={filterStatus} onChange={(e) => setFilterStatus(String((e.target as HTMLInputElement).value))}>
-							<MenuItem value="ALL">Tất cả</MenuItem>
-							<MenuItem value="ACTIVE">ACTIVE</MenuItem>
-							<MenuItem value="INACTIVE">INACTIVE</MenuItem>
-						</Select>
-					</FormControl>
-					<Button variant="outlined" onClick={() => { exportCsv(); }}>Xuất CSV</Button>
-					<Button color="error" variant="outlined" disabled={selectionModel.length === 0} onClick={() => openDeleteConfirm(selectionModel)}>Xóa đã chọn</Button>
-				</Stack>
-				<Box sx={{ height: 520, width: '100%' }}>
+			{/* Filter & Table Card */}
+			<div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
+						<input
+							type="text"
+							placeholder="Tìm theo tên hoặc mã chi nhánh..."
+							value={filterText}
+							onChange={(e) => setFilterText(e.target.value)}
+							className="border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-700 w-full sm:w-64 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+						/>
+						<select
+							value={filterStatus}
+							onChange={(e) => setFilterStatus(e.target.value)}
+							className="border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+						>
+							<option value="ALL">Tất cả trạng thái</option>
+							<option value="ACTIVE">Đang hoạt động</option>
+							<option value="INACTIVE">Tạm ngừng</option>
+						</select>
+						{(filterText || filterStatus !== 'ALL') && (
+							<button
+								type="button"
+								onClick={() => { setFilterText(''); setFilterStatus('ALL'); }}
+								className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
+							>
+								Đặt lại
+							</button>
+						)}
+					</div>
+
+					<div className="flex items-center gap-2">
+						<button
+							type="button"
+							onClick={exportCsv}
+							className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-medium transition"
+						>
+							<Download className="w-3.5 h-3.5 text-slate-500" />
+							Xuất CSV
+						</button>
+						<button
+							type="button"
+							disabled={selectionModel.length === 0}
+							onClick={() => openDeleteConfirm(selectionModel)}
+							className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 disabled:opacity-45 disabled:pointer-events-none text-rose-600 border border-rose-200/80 rounded-xl text-xs font-medium transition"
+						>
+							<Trash2 className="w-3.5 h-3.5" />
+							Xóa chọn {selectionModel.length > 0 ? `(${selectionModel.length})` : ''}
+						</button>
+					</div>
+				</div>
+
+				<Box sx={{ height: 480, width: '100%' }}>
 					<DataGrid
-						rows={branches.filter(b => {
-							const t = filterText.trim().toLowerCase();
-							if (t) {
-								if (!b.name?.toLowerCase().includes(t) && !(b.code || '').toLowerCase().includes(t)) return false;
-							}
-							if (filterStatus !== 'ALL' && String(b.status || '').toUpperCase() !== String(filterStatus).toUpperCase()) return false;
-							return true;
-						})}
+						rows={filteredBranches}
 						columns={[
-							{ field: 'name', headerName: 'Tên', flex: 1 } as GridColDef,
-							{ field: 'code', headerName: 'Mã', width: 140 } as GridColDef,
-							{ field: 'address', headerName: 'Địa chỉ', width: 260 } as GridColDef,
-							{ field: 'status', headerName: 'Trạng thái', width: 140, renderCell: (params: GridRenderCellParams) => {
-								const v = String(params.value || '').toUpperCase();
-								type ChipColor = 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning';
-								const color: ChipColor = v === 'ACTIVE' ? 'success' : v === 'INACTIVE' ? 'default' : 'primary';
-								return <Chip label={v} color={color} size="small" />;
-							}} as GridColDef,
-							{ field: 'actions', headerName: 'Hành động', width: 160, sortable: false, filterable: false, renderCell: (params: GridRenderCellParams) => {
-								const row = params.row as Branch;
-								return (
-									<>
-										<IconButton size="small" onClick={() => openEdit(row)}><EditIcon /></IconButton>
-										<IconButton size="small" color="error" onClick={() => doDelete(row.id)}><DeleteIcon /></IconButton>
-										<Button size="small" onClick={() => toggleStatus(row)}>
-											{row.status === BranchStatus.ACTIVE ? 'Set Inactive' : 'Set Active'}
-										</Button>
-									</>
-								);
-							}} as GridColDef
+							{
+								field: 'code',
+								headerName: 'Mã',
+								width: 120,
+								renderCell: (params: GridRenderCellParams) => (
+									<span className="inline-flex px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-800 font-mono text-xs font-semibold">
+										{params.value || '-'}
+									</span>
+								)
+							} as GridColDef,
+							{ field: 'name', headerName: 'Tên chi nhánh', flex: 1, minWidth: 180 } as GridColDef,
+							{ field: 'address', headerName: 'Địa chỉ', flex: 1.2, minWidth: 220 } as GridColDef,
+							{
+								field: 'status',
+								headerName: 'Trạng thái',
+								width: 150,
+								renderCell: (params: GridRenderCellParams) => {
+									const v = String(params.value || '').toUpperCase();
+									const isAct = v === 'ACTIVE';
+									return (
+										<span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${isAct ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+											<span className={`w-1.5 h-1.5 rounded-full ${isAct ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+											{isAct ? 'Hoạt động' : 'Tạm ngừng'}
+										</span>
+									);
+								}
+							} as GridColDef,
+							{
+								field: 'actions',
+								headerName: 'Hành động',
+								width: 190,
+								sortable: false,
+								filterable: false,
+								align: 'right',
+								headerAlign: 'right',
+								renderCell: (params: GridRenderCellParams) => {
+									const row = params.row as Branch;
+									const isAct = row.status === BranchStatus.ACTIVE;
+									return (
+										<div className="flex items-center justify-end gap-1">
+											<button
+												type="button"
+												onClick={() => toggleStatus(row)}
+												className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${isAct ? 'text-amber-700 hover:bg-amber-50' : 'text-emerald-700 hover:bg-emerald-50'}`}
+											>
+												{isAct ? 'Ngừng' : 'Kích hoạt'}
+											</button>
+											<IconButton size="small" onClick={() => openEdit(row)} title="Chỉnh sửa">
+												<EditIcon fontSize="small" className="text-slate-400 hover:text-blue-600" />
+											</IconButton>
+											<IconButton size="small" onClick={() => doDelete(row.id)} title="Xóa">
+												<DeleteIcon fontSize="small" className="text-slate-400 hover:text-rose-600" />
+											</IconButton>
+										</div>
+									);
+								}
+							} as GridColDef
 						]}
-						pageSizeOptions={[5, 10, 25]}
+						pageSizeOptions={[5, 10, 25, 50]}
 						initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
 						pagination
 						loading={loading}
@@ -239,53 +341,96 @@ export default function BranchListPage() {
 						rowSelectionModel={selectionModel}
 						onRowSelectionModelChange={(newModel) => setSelectionModel(newModel as number[])}
 						disableRowSelectionOnClick
+						sx={{
+							border: '1px solid #e2e8f0',
+							borderRadius: '12px',
+							fontFamily: 'inherit',
+							'& .MuiDataGrid-columnHeaders': {
+								backgroundColor: '#f8fafc',
+								color: '#475569',
+								fontSize: '0.75rem',
+								fontWeight: 600,
+								textTransform: 'uppercase',
+								letterSpacing: '0.04em',
+								borderBottom: '1px solid #e2e8f0',
+							},
+							'& .MuiDataGrid-cell': {
+								borderBottom: '1px solid #f1f5f9',
+								display: 'flex',
+								alignItems: 'center',
+							},
+							'& .MuiDataGrid-row:hover': {
+								backgroundColor: '#f8fafc',
+							},
+							'& .MuiDataGrid-footerContainer': {
+								borderTop: '1px solid #e2e8f0',
+							},
+						}}
 					/>
 				</Box>
-			</Paper>
+			</div>
 
-			<Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
-				<DialogTitle>Xác nhận xóa</DialogTitle>
+			<Dialog
+				open={confirmOpen}
+				onClose={() => setConfirmOpen(false)}
+				PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0', minWidth: 340 } }}
+			>
+				<DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>Xác nhận xóa</DialogTitle>
 				<DialogContent>
-					<Typography>Bạn có chắc muốn xóa {confirmIds.length > 0 ? confirmIds.length : selectionModel.length} chi nhánh?</Typography>
+					<Typography variant="body2" sx={{ color: '#475569' }}>
+						Bạn có chắc muốn xóa <strong>{confirmIds.length > 0 ? confirmIds.length : selectionModel.length}</strong> chi nhánh đã chọn?
+					</Typography>
 				</DialogContent>
-				<DialogActions>
-					<Button onClick={() => setConfirmOpen(false)}>Hủy</Button>
-					<Button color="error" variant="contained" onClick={handleConfirmDelete} disabled={confirmLoading}>{confirmLoading ? 'Đang xóa...' : 'Xóa'}</Button>
+				<DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+					<Button onClick={() => setConfirmOpen(false)} sx={{ textTransform: 'none', color: '#475569' }}>Hủy</Button>
+					<Button color="error" variant="contained" onClick={handleConfirmDelete} disabled={confirmLoading} sx={{ textTransform: 'none', borderRadius: 2 }}>
+						{confirmLoading ? 'Đang xóa...' : 'Xóa'}
+					</Button>
 				</DialogActions>
 			</Dialog>
 
-			<Dialog open={open} onClose={close} maxWidth="sm" fullWidth>
-				<DialogTitle>{editing?.id ? 'Chỉnh sửa chi nhánh' : 'Tạo chi nhánh'}</DialogTitle>
-				<DialogContent>
-					<Box sx={{ mt: 1 }}>
+			<Dialog
+				open={open}
+				onClose={close}
+				maxWidth="sm"
+				fullWidth
+				PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0' } }}
+			>
+				<DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>
+					{editing?.id ? 'Chỉnh sửa chi nhánh' : 'Thêm chi nhánh mới'}
+				</DialogTitle>
+				<DialogContent dividers sx={{ borderColor: '#f1f5f9' }}>
+					<Box sx={{ mt: 0.5 }}>
 						<Grid container spacing={2}>
 							<Grid item xs={12}>
-								<TextField fullWidth label="Tên" value={editing?.name || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), name: e.target.value }))} />
+								<TextField fullWidth size="small" label="Tên chi nhánh" value={editing?.name || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), name: e.target.value }))} />
 							</Grid>
 							<Grid item xs={12} sm={6}>
-								<TextField fullWidth label="Mã (code)" value={editing?.code || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), code: e.target.value }))} />
+								<TextField fullWidth size="small" label="Mã (code)" value={editing?.code || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), code: e.target.value }))} />
 							</Grid>
 							<Grid item xs={12} sm={6}>
-								<TextField fullWidth label="Địa chỉ" value={editing?.address || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), address: e.target.value }))} />
+								<TextField fullWidth size="small" label="Địa chỉ" value={editing?.address || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), address: e.target.value }))} />
 							</Grid>
 							<Grid item xs={12}>
-								<TextField fullWidth label="Mô tả" value={editing?.description || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), description: e.target.value }))} multiline rows={3} />
+								<TextField fullWidth size="small" label="Mô tả" value={editing?.description || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), description: e.target.value }))} multiline rows={3} />
 							</Grid>
 							<Grid item xs={12} sm={6}>
-								<FormControl fullWidth>
+								<FormControl fullWidth size="small">
 									<InputLabel id="status-label">Trạng thái</InputLabel>
 									<Select labelId="status-label" label="Trạng thái" value={editing?.status || BranchStatus.ACTIVE} onChange={(e) => setEditing(s => ({ ...(s || {}), status: e.target.value as BranchStatus }))}>
-										<MenuItem value={BranchStatus.ACTIVE}>ACTIVE</MenuItem>
-										<MenuItem value={BranchStatus.INACTIVE}>INACTIVE</MenuItem>
+										<MenuItem value={BranchStatus.ACTIVE}>Đang hoạt động (ACTIVE)</MenuItem>
+										<MenuItem value={BranchStatus.INACTIVE}>Tạm ngừng (INACTIVE)</MenuItem>
 									</Select>
 								</FormControl>
 							</Grid>
 						</Grid>
 					</Box>
 				</DialogContent>
-				<DialogActions>
-					<Button onClick={close}>Hủy</Button>
-					<Button variant="contained" onClick={save}>{editing?.id ? 'Lưu' : 'Tạo'}</Button>
+				<DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+					<Button onClick={close} sx={{ textTransform: 'none', color: '#475569' }}>Hủy</Button>
+					<Button variant="contained" onClick={save} sx={{ textTransform: 'none', borderRadius: 2, bgcolor: '#0f172a', '&:hover': { bgcolor: '#1e293b' } }}>
+						{editing?.id ? 'Lưu thay đổi' : 'Tạo chi nhánh'}
+					</Button>
 				</DialogActions>
 			</Dialog>
 		</div>

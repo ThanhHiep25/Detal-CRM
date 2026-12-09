@@ -1,113 +1,345 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
     Box, Grid, Paper, Typography, Button, TextField, FormControl,
-    InputLabel, Select, MenuItem, IconButton, RadioGroup, FormControlLabel, Radio, Stack
+    InputLabel, Select, MenuItem, RadioGroup, FormControlLabel, Radio, Stack
 } from "@mui/material";
-import { grey, red } from '@mui/material/colors';
 import SearchIcon from '@mui/icons-material/Search';
-import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
-import { referrers } from '@/data/data';
+import { Share2, Plus, Users, UserCheck, Handshake } from 'lucide-react';
+import { toast } from 'react-toastify';
+import { referrers as initialReferrers } from '@/data/data';
 
+const inputStyles = {
+  '& .MuiFilledInput-root': {
+    border: '1px solid #e2e8f0',
+    borderRadius: '10px',
+    backgroundColor: '#f8fafc',
+    transition: 'background-color 0.2s, border-color 0.2s, box-shadow 0.2s',
+    '&:hover': { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' },
+    '&.Mui-focused': { backgroundColor: '#ffffff', borderColor: '#3b82f6', boxShadow: '0 0 0 3px rgba(59, 130, 246, 0.12)' },
+    '&::before, &::after': { display: 'none' },
+  },
+  '& .MuiInputLabel-root': { color: '#64748b', '&.Mui-focused': { color: '#2563eb' } },
+};
 
-// Style cho input
-const inputStyles = { '& .MuiFilledInput-root': { border: '1px solid transparent', borderRadius: '8px', backgroundColor: grey[100], '&:hover': { backgroundColor: grey[200] }, '&.Mui-focused': { backgroundColor: 'white', borderColor: 'primary.main' }, '&::before, &::after': { display: 'none' } }, '& .MuiInputLabel-root': { '&.Mui-focused': { color: 'primary.main' } } };
-
-// Kiểu dữ liệu cho người giới thiệu
 interface Referrer {
-    id?: string;
-    name?: string;
-    phone?: string;
+    id: string;
+    type?: string;
+    name: string;
+    phone: string;
     phone2?: string;
     email?: string;
     branch?: string;
     address?: string;
+    notes?: string;
 }
 
+const SEED_REFERRERS: Referrer[] = [
+    ...initialReferrers,
+    {
+        id: 'EM0128',
+        type: 'Nhân viên',
+        name: 'Nguyễn Minh Hoàng',
+        phone: '0901234567',
+        phone2: '',
+        email: 'hoang.nm@nhakhoa.local',
+        branch: 'q1',
+        address: '123 Nguyễn Huệ, Q.1, TP.HCM',
+    },
+    {
+        id: 'EM0129',
+        type: 'Cộng tác viên',
+        name: 'Trần Thị Bích Ngọc',
+        phone: '0938112233',
+        phone2: '',
+        email: 'ngoc.ctv@example.com',
+        branch: 'q3',
+        address: '456 Võ Văn Tần, Q.3, TP.HCM',
+    },
+];
+
 export function ReferrerPage() {
-    const [selectedReferrerId, setSelectedReferrerId] = useState('EM0127');
-    const [formData, setFormData] = useState<Referrer | undefined>(
-        referrers.find(r => r.id === selectedReferrerId)
+    const [referrerList, setReferrerList] = useState<Referrer[]>(SEED_REFERRERS);
+    const [selectedReferrerId, setSelectedReferrerId] = useState<string>(SEED_REFERRERS[1]?.id || SEED_REFERRERS[0]?.id || '');
+    const [searchTerm, setSearchTerm] = useState('');
+    const [referrerType, setReferrerType] = useState<string>('ALL');
+    const [isCreating, setIsCreating] = useState(false);
+    const [formData, setFormData] = useState<Referrer>(
+        SEED_REFERRERS[1] || SEED_REFERRERS[0]
     );
+
+    const filteredReferrers = useMemo(() => {
+        const q = searchTerm.trim().toLowerCase();
+        return referrerList.filter(r => {
+            if (referrerType !== 'ALL' && (r.type || '') !== referrerType) return false;
+            if (!q) return true;
+            return (
+                r.name.toLowerCase().includes(q) ||
+                r.id.toLowerCase().includes(q) ||
+                r.phone.toLowerCase().includes(q)
+            );
+        });
+    }, [referrerList, referrerType, searchTerm]);
 
     const handleSelectReferrer = (event: React.ChangeEvent<HTMLInputElement>) => {
         const newId = event.target.value;
+        setIsCreating(false);
         setSelectedReferrerId(newId);
-        const selectedData = referrers.find(r => r.id === newId);
-        setFormData(selectedData);
+        const selectedData = referrerList.find(r => r.id === newId);
+        if (selectedData) setFormData({ ...selectedData });
     };
 
     const handleInputChange = (field: keyof Referrer) => (event: React.ChangeEvent<HTMLInputElement>) => {
-        setFormData(prev => prev ? { ...prev, [field]: event.target.value } : undefined);
-    }
+        setFormData(prev => ({ ...prev, [field]: event.target.value }));
+    };
+
+    const handleStartCreate = () => {
+        const nextNum = 130 + referrerList.length;
+        const newId = `EM0${nextNum}`;
+        setIsCreating(true);
+        setSelectedReferrerId('');
+        setFormData({
+            id: newId,
+            type: 'Cộng tác viên',
+            name: '',
+            phone: '',
+            phone2: '',
+            email: '',
+            branch: 'q1',
+            address: '',
+            notes: '',
+        });
+    };
+
+    const handleSave = () => {
+        if (!formData.name.trim()) {
+            toast.error('Vui lòng nhập tên người giới thiệu');
+            return;
+        }
+        if (isCreating) {
+            setReferrerList(prev => [formData, ...prev]);
+            setSelectedReferrerId(formData.id);
+            setIsCreating(false);
+            toast.success(`Đã thêm người giới thiệu ${formData.name} (Demo)`);
+        } else {
+            setReferrerList(prev => prev.map(r => (r.id === formData.id ? { ...formData } : r)));
+            toast.success(`Đã cập nhật thông tin ${formData.name} (Demo)`);
+        }
+    };
+
+    const handleHide = () => {
+        if (!selectedReferrerId) return;
+        const remaining = referrerList.filter(r => r.id !== selectedReferrerId);
+        setReferrerList(remaining);
+        if (remaining.length > 0) {
+            setSelectedReferrerId(remaining[0].id);
+            setFormData({ ...remaining[0] });
+        } else {
+            handleStartCreate();
+        }
+        toast.info('Đã ẩn người giới thiệu khỏi danh sách (Demo)');
+    };
+
+    const empCount = referrerList.filter(r => r.type === 'Nhân viên').length;
+    const partnerCount = referrerList.filter(r => r.type === 'Cộng tác viên').length;
 
     return (
-        <Box sx={{ p: 2, bgcolor: grey[50], minHeight: '100vh' }}>
-            {/* Tiêu đề trang */}
-            <Typography variant="h5" component="h1" fontWeight="bold" sx={{ mb: 2 }}>
-                Người giới thiệu
-            </Typography>
-            <Typography color="text.secondary" sx={{ mb: 2 }}>Thêm mới/Chỉnh sửa Người giới thiệu</Typography>
+        <div className="w-full space-y-5">
 
-            {/* Nội dung chính của trang */}
-            <Paper elevation={0} sx={{ p: 2, border: `1px solid ${grey[200]}` }}>
+            {/* Header */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                    <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 flex-shrink-0">
+                        <Share2 className="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Người giới thiệu</h1>
+                        <p className="text-slate-500 text-sm mt-0.5">Tra cứu, thêm mới và cập nhật thông tin nhân viên / cộng tác viên giới thiệu</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={handleStartCreate}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 transition-colors shadow-sm self-start sm:self-auto"
+                >
+                    <Plus className="w-4 h-4" />
+                    Thêm người giới thiệu
+                </button>
+            </div>
+
+            {/* 3 Summary KPIs */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Tổng người giới thiệu</p>
+                        <p className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{referrerList.length}</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                        <Users className="w-5 h-5" />
+                    </div>
+                </div>
+                <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Nhân viên</p>
+                        <p className="text-2xl font-bold text-blue-600 mt-1 tabular-nums">{empCount}</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                        <UserCheck className="w-5 h-5" />
+                    </div>
+                </div>
+                <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Cộng tác viên</p>
+                        <p className="text-2xl font-bold text-indigo-600 mt-1 tabular-nums">{partnerCount}</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <Handshake className="w-5 h-5" />
+                    </div>
+                </div>
+            </div>
+
+            <Paper elevation={0} sx={{ p: { xs: 2, sm: 3 }, border: '1px solid #e2e8f0', borderRadius: '16px', backgroundColor: '#fff' }}>
                 <Grid container spacing={3}>
                     {/* Cột trái */}
-                    <Grid item xs={12} md={3}>
-                       <Box sx={{ width: '100%', height: 160, bgcolor: grey[200], borderRadius: 2, mb: 2 }} />
-                       <Button variant="text" size="small">Hướng dẫn</Button>
-                    </Grid>
+                    <Grid item xs={12} md={4}>
+                        <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-3 h-full">
+                            <div className="flex items-center gap-2">
+                                <FormControl size="small" sx={{ minWidth: 125, '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#fff' } }}>
+                                    <InputLabel>Loại</InputLabel>
+                                    <Select label="Loại" value={referrerType} onChange={(e) => setReferrerType(e.target.value)}>
+                                        <MenuItem value="ALL">Tất cả</MenuItem>
+                                        <MenuItem value="Nhân viên">Nhân viên</MenuItem>
+                                        <MenuItem value="Cộng tác viên">Cộng tác viên</MenuItem>
+                                    </Select>
+                                </FormControl>
+                                <TextField
+                                    fullWidth
+                                    size="small"
+                                    placeholder="Tìm mã, tên, SĐT..."
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    InputProps={{ startAdornment: <SearchIcon fontSize="small" sx={{ mr: 0.75, color: '#94a3b8' }} /> }}
+                                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#fff' } }}
+                                />
+                            </div>
 
-                    {/* Cột phải */}
-                    <Grid item xs={12} md={9}>
-                        {/* Phần tìm kiếm và form nằm trong một box riêng */}
-                        <Box sx={{ p: 2, bgcolor: 'white', borderRadius: 2 }}>
-                            {/* Phần tìm kiếm */}
-                            <Grid container spacing={2} alignItems="center">
-                                <Grid item xs={4}><FormControl fullWidth size="small"><InputLabel>Loại</InputLabel><Select label="Loại" defaultValue="employee"><MenuItem value="employee">Nhân viên</MenuItem></Select></FormControl></Grid>
-                                <Grid item xs={7}><TextField fullWidth size="small" placeholder="công" InputProps={{ startAdornment: <SearchIcon fontSize="small" sx={{mr: 1}}/> }}/></Grid>
-                                <Grid item xs={1}><IconButton><AddCircleOutlineIcon /></IconButton></Grid>
-                            </Grid>
-
-                            {/* Kết quả tìm kiếm */}
-                            <Box sx={{ my: 2 }}>
-                                <Typography variant="subtitle2" sx={{ mb: 1 }}>Danh sách tìm kiếm</Typography>
-                                <RadioGroup value={selectedReferrerId} onChange={handleSelectReferrer}>
-                                    {referrers.map(r => (
+                            <div>
+                                <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                    Danh sách ({filteredReferrers.length})
+                                </Typography>
+                                <RadioGroup value={selectedReferrerId} onChange={handleSelectReferrer} sx={{ mt: 1, maxHeight: 380, overflowY: 'auto' }}>
+                                    {filteredReferrers.map(r => (
                                         <FormControlLabel
-                                            key={r.id} value={r.id} control={<Radio />}
+                                            key={r.id}
+                                            value={r.id}
+                                            sx={{
+                                                mx: 0,
+                                                mb: 0.75,
+                                                px: 1.5,
+                                                py: 0.75,
+                                                borderRadius: '10px',
+                                                border: selectedReferrerId === r.id ? '1px solid #bfdbfe' : '1px solid transparent',
+                                                backgroundColor: selectedReferrerId === r.id ? '#eff6ff' : 'transparent',
+                                                '&:hover': { backgroundColor: selectedReferrerId === r.id ? '#eff6ff' : '#f1f5f9' },
+                                            }}
+                                            control={<Radio size="small" />}
                                             label={
                                                 <Box>
-                                                    <Typography variant="body1">{r.name}</Typography>
-                                                    <Typography variant="body2" color="text.secondary">{r.id} / {r.phone}</Typography>
+                                                    <Typography variant="body2" fontWeight={600} color="#0f172a">{r.name}</Typography>
+                                                    <Typography variant="caption" color="#64748b" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                                                        {r.id} • {r.phone} {r.type ? `• ${r.type}` : ''}
+                                                    </Typography>
                                                 </Box>
                                             }
                                         />
                                     ))}
+                                    {filteredReferrers.length === 0 && (
+                                        <p className="text-xs text-slate-400 text-center py-6">Không tìm thấy người giới thiệu phù hợp</p>
+                                    )}
                                 </RadioGroup>
-                            </Box>
+                            </div>
+                        </div>
+                    </Grid>
 
-                            {/* Form chi tiết */}
+                    {/* Cột phải: Form chi tiết */}
+                    <Grid item xs={12} md={8}>
+                        <div className="p-4 sm:p-5 rounded-xl border border-slate-200/70 bg-white">
+                            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-base">
+                                        {(formData.name || 'N').charAt(0).toUpperCase()}
+                                    </div>
+                                    <div>
+                                        <p className="text-xs uppercase tracking-wider text-slate-400 font-medium">
+                                            {isCreating ? 'Tạo mới người giới thiệu' : 'Hồ sơ chi tiết'}
+                                        </p>
+                                        <h2 className="text-base font-semibold text-slate-900">
+                                            {formData.name || 'Chưa đặt tên'} <span className="text-xs font-medium text-slate-400 tabular-nums">({formData.id})</span>
+                                        </h2>
+                                    </div>
+                                </div>
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                    {formData.type || 'Cộng tác viên'}
+                                </span>
+                            </div>
+
                             <Grid container spacing={2}>
-                                <Grid item xs={12}><Typography variant="body1" fontWeight="bold">Nhân viên: {formData?.id || ''}</Typography></Grid>
-                                <Grid item xs={12} md={4}><TextField disabled fullWidth label="Mã" value={formData?.id || ''} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
-                                <Grid item xs={12} md={4}><TextField disabled fullWidth label="Tên" value={formData?.name || ''} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
-                                <Grid item xs={12} md={4}><TextField disabled fullWidth label="Điện thoại" value={formData?.phone || ''} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
-                                <Grid item xs={12} md={6}><TextField fullWidth label="Điện thoại 2" placeholder="eg. điện thoại" value={formData?.phone2 || ''} onChange={handleInputChange('phone2')} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
-                                <Grid item xs={12} md={6}><TextField fullWidth label="Email" placeholder="eg. email" value={formData?.email || ''} onChange={handleInputChange('email')} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
-                                <Grid item xs={12} md={6}><FormControl fullWidth variant="filled" sx={inputStyles}><InputLabel shrink>Chi nhánh</InputLabel><Select value={formData?.branch || 'q1'}><MenuItem value="q1">Nha khoa- Quận 1</MenuItem></Select></FormControl></Grid>
-                                <Grid item xs={12} md={6}><TextField fullWidth label="Địa chỉ" placeholder="eg. địa chỉ" value={formData?.address || ''} onChange={handleInputChange('address')} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
-                                <Grid item xs={12}><TextField fullWidth label="Ghi chú" multiline rows={3} placeholder="Ghi chú" variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
+                                <Grid item xs={12} md={4}><TextField disabled fullWidth label="Mã" value={formData.id || ''} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
+                                <Grid item xs={12} md={4}>
+                                    <FormControl fullWidth variant="filled" sx={inputStyles}>
+                                        <InputLabel shrink>Phân loại</InputLabel>
+                                        <Select value={formData.type || 'Cộng tác viên'} onChange={(e) => setFormData(prev => ({ ...prev, type: String(e.target.value) }))}>
+                                            <MenuItem value="Nhân viên">Nhân viên</MenuItem>
+                                            <MenuItem value="Cộng tác viên">Cộng tác viên</MenuItem>
+                                        </Select>
+                                    </FormControl>
+                                </Grid>
+                                <Grid item xs={12} md={4}><TextField fullWidth label="Tên" value={formData.name || ''} onChange={handleInputChange('name')} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
+                                <Grid item xs={12} md={6}><TextField fullWidth label="Điện thoại" value={formData.phone || ''} onChange={handleInputChange('phone')} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
+                                <Grid item xs={12} md={6}><TextField fullWidth label="Điện thoại 2" placeholder="Nhập số điện thoại phụ" value={formData.phone2 || ''} onChange={handleInputChange('phone2')} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
+                                <Grid item xs={12} md={6}><TextField fullWidth label="Email" placeholder="Nhập email" value={formData.email || ''} onChange={handleInputChange('email')} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
+                                <Grid item xs={12} md={6}>
+                                    <FormControl fullWidth variant="filled" sx={inputStyles}>
+                                        <InputLabel shrink>Chi nhánh</InputLabel>
+                                        <Select value={formData.branch || 'q1'} onChange={(e) => setFormData(prev => ({ ...prev, branch: String(e.target.value) }))}>
+                                            <MenuItem value="q1">Nha khoa - Quận 1</MenuItem>
+                                            <MenuItem value="q3">Nha khoa - Quận 3</MenuItem>
+                                        </Select>
+                                    </FormControl>
+                                </Grid>
+                                <Grid item xs={12}><TextField fullWidth label="Địa chỉ" placeholder="Nhập địa chỉ" value={formData.address || ''} onChange={handleInputChange('address')} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
+                                <Grid item xs={12}><TextField fullWidth label="Ghi chú" multiline rows={3} placeholder="Ghi chú thêm..." value={formData.notes || ''} onChange={handleInputChange('notes')} variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }} /></Grid>
                             </Grid>
-                        </Box>
+
+                            {/* Các nút hành động */}
+                            <Stack direction="row" justifyContent="flex-end" spacing={1.5} sx={{ mt: 3, borderTop: '1px solid #f1f5f9', pt: 2.5 }}>
+                                <Button
+                                    variant="outlined"
+                                    onClick={() => {
+                                        const orig = referrerList.find(r => r.id === selectedReferrerId);
+                                        if (orig) { setFormData({ ...orig }); setIsCreating(false); }
+                                    }}
+                                    sx={{ textTransform: 'none', borderRadius: '10px', borderColor: '#e2e8f0', color: '#475569' }}
+                                >
+                                    Đặt lại
+                                </Button>
+                                {!isCreating && (
+                                    <Button variant="outlined" color="error" onClick={handleHide} sx={{ textTransform: 'none', borderRadius: '10px' }}>
+                                        Ẩn
+                                    </Button>
+                                )}
+                                <Button
+                                    variant="contained"
+                                    disableElevation
+                                    onClick={handleSave}
+                                    sx={{ textTransform: 'none', borderRadius: '10px', backgroundColor: '#0f172a', '&:hover': { backgroundColor: '#1e293b' }, px: 3, fontWeight: 600 }}
+                                >
+                                    {isCreating ? 'Thêm mới' : 'Lưu thay đổi'}
+                                </Button>
+                            </Stack>
+                        </div>
                     </Grid>
                 </Grid>
-                {/* Các nút hành động */}
-                <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ mt: 3, borderTop: `1px solid ${grey[200]}`, pt: 2 }}>
-                    <Button variant="outlined" sx={{ textTransform: 'none', borderRadius: '8px' }}>Đóng</Button>
-                    <Button variant="contained" sx={{ textTransform: 'none', borderRadius: '8px', bgcolor: red[500], '&:hover': { bgcolor: red[700]} }}>Ẩn</Button>
-                    <Button variant="contained" disableElevation sx={{ textTransform: 'none', borderRadius: '8px' }}>Lưu</Button>
-                </Stack>
             </Paper>
-        </Box>
+        </div>
     );
 }

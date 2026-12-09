@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { toast, ToastContainer } from "react-toastify";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { Trash2, Ban, ChevronLeft, ChevronRight, UserPen } from "lucide-react";
+import { Trash2, Ban, ChevronLeft, ChevronRight, UserPen, ShieldCheck } from "lucide-react";
 import { UserAPI } from "../../services/user";
 import { AuthAPI } from "../../services/auth";
 import RoleAPI, { type RoleItem } from '../../services/role';
@@ -108,6 +108,7 @@ export default function StaffAccountsAdmin() {
   const [editingErrors, setEditingErrors] = useState<EditingErrors>({});
   const [passwordInput, setPasswordInput] = useState<{ newPassword: string; confirm: string }>({ newPassword: '', confirm: '' });
   const [showPassword, setShowPassword] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; confirmLabel?: string; isDanger?: boolean; onConfirm: () => void } | null>(null);
   const [isAdmin] = useState<boolean>(true); // toggle to demo role-based controls
 
   // load from API (extracted so we can re-use after updates)
@@ -345,9 +346,16 @@ export default function StaffAccountsAdmin() {
 
   const deleteAccount = (id: number) => {
     if (!isAdmin) { toast.error("Không có quyền"); return; }
-    if (!window.confirm("Xác nhận xóa tài khoản?")) return;
-    setAccounts(prev => prev.filter(a => a.id !== id));
-    toast.success("Đã xóa");
+    setConfirmAction({
+      title: "Xác nhận xóa tài khoản",
+      message: "Bạn có chắc muốn xóa tài khoản này? Hành động này không thể hoàn tác.",
+      confirmLabel: "Xóa",
+      isDanger: true,
+      onConfirm: () => {
+        setAccounts(prev => prev.filter(a => a.id !== id));
+        toast.success("Đã xóa");
+      }
+    });
   };
 
   // reset password for a specific account via admin endpoint
@@ -398,9 +406,17 @@ export default function StaffAccountsAdmin() {
   const bulkDeleteSelected = () => {
     const ids = Object.keys(selected).filter(k => selected[Number(k)]).map(k => Number(k));
     if (!ids.length) { toast.info("Chưa chọn bản ghi"); return; }
-    if (!window.confirm(`Xóa ${ids.length} tài khoản đã chọn?`)) return;
-    setAccounts(prev => prev.filter(a => !ids.includes(a.id)));
-    setSelected({}); toast.success("Xóa hàng loạt thành công");
+    setConfirmAction({
+      title: "Xác nhận xóa hàng loạt",
+      message: `Bạn có chắc muốn xóa ${ids.length} tài khoản đã chọn?`,
+      confirmLabel: "Xóa",
+      isDanger: true,
+      onConfirm: () => {
+        setAccounts(prev => prev.filter(a => !ids.includes(a.id)));
+        setSelected({});
+        toast.success("Xóa hàng loạt thành công");
+      }
+    });
   };
 
   const bulkExportSelected = () => {
@@ -419,101 +435,145 @@ export default function StaffAccountsAdmin() {
     <CircularProgress />
   </div>;
   return (
-    <div className="md:p-6 pb-6 bg-slate-50 rounded-2xl min-h-screen">
-      <ToastContainer />
-      <div className="max-w-8xl mx-auto space-y-4">
-        <div className="bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-500 text-white rounded-2xl p-5 shadow-lg flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div>
-            <p className="uppercase text-xs tracking-[0.2em] opacity-80">Quản trị người dùng</p>
-            <h1 className="text-2xl font-semibold">Quản lý tài khoản <span className="text-sm font-normal opacity-90">({accounts.length})</span></h1>
+    <div className="w-full space-y-5">
+      <div className="w-full space-y-4">
+        <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 flex-shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+                Quản lý tài khoản <span className="text-sm font-normal text-slate-500 tabular-nums">({accounts.length})</span>
+              </h1>
+              <p className="text-slate-500 text-sm mt-0.5">Phân quyền, kiểm soát trạng thái hoạt động và xuất danh sách tài khoản</p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => setView(v => v === "cards" ? "table" : "cards")} className="px-3 py-2 bg-white/15 hover:bg-white/25 text-white rounded-xl backdrop-blur transition">
+            <button onClick={() => setView(v => v === "cards" ? "table" : "cards")} className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-medium transition">
               {view === "cards" ? "Chuyển bảng" : "Chuyển thẻ"}
             </button>
-            <button onClick={exportVisible} className="px-3 py-2 bg-white text-indigo-700 rounded-xl flex items-center gap-2 shadow">
+            <button onClick={exportVisible} className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium flex items-center gap-2 shadow-sm">
               <FaFileCsv /> Xuất danh sách
             </button>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <input className="border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-indigo-200" placeholder="Tìm tên hoặc email..." value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
-            <select className="border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={statusFilter} onChange={e => { setStatusFilter(e.target.value as AccountStatus | ""); setPage(1); }}>
+            <input
+              className="border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-700 w-full focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+              placeholder="Tìm tên hoặc email..."
+              value={search}
+              onChange={e => { setSearch(e.target.value); setPage(1); }}
+            />
+            <select
+              className="border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+              value={statusFilter}
+              onChange={e => { setStatusFilter(e.target.value as AccountStatus | ""); setPage(1); }}
+            >
               <option value="">Tất cả trạng thái</option>
               <option value="ACTIVATE">Hoạt động</option>
               <option value="DEACTIVATED">Ngừng</option>
               <option value="BLOCKED">Bị khóa</option>
             </select>
-            <select className="border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={roleFilter} onChange={e => { setRoleFilter(e.target.value as string | ""); setPage(1); }}>
+            <select
+              className="border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+              value={roleFilter}
+              onChange={e => { setRoleFilter(e.target.value as string | ""); setPage(1); }}
+            >
               <option value="">Tất cả vai trò</option>
               {roleOptions.map(r => (
                 <option key={r} value={r}>{r}</option>
               ))}
             </select>
-            <div className="flex gap-2 justify-end">
-              <button onClick={() => selectAllPage(true)} className="px-3 py-2 bg-slate-100 rounded-lg">Chọn trang</button>
-              <button onClick={() => selectAllPage(false)} className="px-3 py-2 bg-slate-100 rounded-lg">Bỏ chọn</button>
+            <div className="flex flex-wrap gap-2 justify-end items-center">
+              {(search || statusFilter || roleFilter) && (
+                <button
+                  onClick={() => { setSearch(""); setStatusFilter(""); setRoleFilter(""); setPage(1); }}
+                  className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
+                >
+                  Đặt lại
+                </button>
+              )}
+              <button onClick={() => selectAllPage(true)} className="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/70 rounded-xl transition">Chọn trang</button>
+              <button onClick={() => selectAllPage(false)} className="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition">Bỏ chọn</button>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2 justify-between items-center mt-3">
-            <div className="text-sm text-slate-500">Hiển thị {pageItems.length} / {filtered.length} kết quả</div>
+          <div className="flex flex-wrap gap-2 justify-between items-center mt-3.5 pt-3 border-t border-slate-100">
+            <div className="text-xs font-medium text-slate-500">
+              Hiển thị <span className="text-slate-700 font-semibold tabular-nums">{pageItems.length}</span> / <span className="tabular-nums">{filtered.length}</span> tài khoản
+            </div>
             <div className="flex gap-2">
-              <button onClick={bulkExportSelected} className="px-3 py-2 bg-indigo-600 text-white rounded-lg shadow">Xuất chọn</button>
-              <button onClick={bulkDeleteSelected} className="px-3 py-2 bg-red-500 text-white rounded-lg shadow">Xóa chọn</button>
+              <button onClick={bulkExportSelected} className="px-3.5 py-1.5 text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm transition">Xuất chọn</button>
+              <button onClick={bulkDeleteSelected} className="px-3.5 py-1.5 text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 rounded-xl transition">Xóa chọn</button>
             </div>
           </div>
         </div>
 
         {/* Main view */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
           {view === "cards" ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {pageItems.map(a => (
-                <div key={a.id} className={`rounded-2xl border p-4 shadow-sm transition hover:-translate-y-1 hover:shadow-md ${selected[a.id] ? 'border-indigo-300 bg-indigo-50/70' : 'border-slate-100 bg-white'}`}>
+                <div
+                  key={a.id}
+                  className={`rounded-2xl border p-4 transition-all hover:shadow-md ${selected[a.id] ? 'border-blue-300 bg-blue-50/40 ring-2 ring-blue-500/10' : 'border-slate-200/80 bg-white hover:border-slate-300/80'}`}
+                >
                   <div className="flex items-start gap-3">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-500 to-blue-500 text-white flex items-center justify-center font-semibold uppercase">
+                    <div className="w-11 h-11 rounded-full bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center font-semibold uppercase flex-shrink-0">
                       {a.name?.[0] ?? 'U'}
                     </div>
-                    <div className="flex-1 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <div className="font-semibold text-slate-900">{a.name}</div>
-                          <div className="text-xs text-slate-500">{a.email}</div>
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-slate-900 truncate">{a.name}</div>
+                          <div className="text-xs text-slate-500 truncate">{a.email}</div>
                         </div>
-                        <span title={a.status} className={`${a.status === 'ACTIVATE' ? 'bg-green-500' : a.status === 'BLOCKED' ? 'bg-red-500' : 'bg-yellow-500'} w-3 h-3 rounded-full animate-pulse`} />
                       </div>
-                      <div className="text-xs inline-flex items-center gap-2 bg-slate-100 text-slate-700 px-3 py-1 rounded-full">
-                        {a.role}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-medium bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full">
+                          {a.role}
+                        </span>
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${a.status === 'ACTIVATE' ? 'bg-emerald-50 text-emerald-700' : a.status === 'BLOCKED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${a.status === 'ACTIVATE' ? 'bg-emerald-500' : a.status === 'BLOCKED' ? 'bg-rose-500' : 'bg-amber-500'}`} />
+                          {a.status === 'ACTIVATE' ? 'Hoạt động' : a.status === 'BLOCKED' ? 'Bị khóa' : 'Tạm ngừng'}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between">
-                    <label className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
-                      <input type="checkbox" checked={!!selected[a.id]} onChange={() => toggleSelect(a.id)} />
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 cursor-pointer select-none">
+                      <input type="checkbox" className="rounded border-slate-300 text-blue-600 focus:ring-blue-500/20" checked={!!selected[a.id]} onChange={() => toggleSelect(a.id)} />
                       Chọn
                     </label>
-                    <div className="flex gap-2 items-center">
-                      <button title="Chỉnh sửa" onClick={() => openEdit(a)} className="px-2 py-1 bg-blue-100 text-blue-700 rounded-lg"><UserPen className="w-4 h-4" /></button>
-                      {isAdmin && <button onClick={() => blockAccount(a.id)} title="Khóa tài khoản" className="px-2 py-1 bg-orange-100 text-orange-700 rounded-lg"><Ban className="w-4 h-4" /></button>}
+                    <div className="flex gap-1 items-center">
+                      <button title="Chỉnh sửa" onClick={() => openEdit(a)} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"><UserPen className="w-4 h-4" /></button>
+                      {isAdmin && <button onClick={() => blockAccount(a.id)} title="Khóa tài khoản" className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"><Ban className="w-4 h-4" /></button>}
 
-                      <label className="inline-flex items-center cursor-pointer select-none">
+                      <label className="inline-flex items-center cursor-pointer select-none ml-1">
                         <input
                           type="checkbox"
                           aria-label={a.enabled ? 'Đang hoạt động' : 'Đã ngừng hoạt động'}
                           checked={!!a.enabled}
                           onChange={() => {
                             if (a.enabled) {
-                              if (!window.confirm('Xác nhận ngừng hoạt động tài khoản này?')) return;
+                              setConfirmAction({
+                                title: "Ngừng hoạt động tài khoản",
+                                message: `Xác nhận ngừng hoạt động tài khoản "${a.name}"?`,
+                                confirmLabel: "Xác nhận",
+                                isDanger: false,
+                                onConfirm: () => toggleStatus(a.id)
+                              });
+                              return;
                             }
                             toggleStatus(a.id);
                           }}
                           className="sr-only"
                         />
-                        <span className={`${a.enabled ? 'bg-green-500' : 'bg-slate-300'} w-11 h-6 rounded-full relative inline-block transition-colors`}>
-                          <span className={`transform transition-transform inline-block w-5 h-5 bg-white rounded-full absolute top-0.5 ${a.enabled ? 'left-5' : 'left-0.5'}`} />
+                        <span className={`${a.enabled ? 'bg-emerald-500' : 'bg-slate-200'} w-9 h-5 rounded-full relative inline-block transition-colors`}>
+                          <span className={`transform transition-transform inline-block w-4 h-4 bg-white rounded-full shadow-sm absolute top-0.5 ${a.enabled ? 'left-4.5' : 'left-0.5'}`} />
                         </span>
                       </label>
                     </div>
@@ -522,53 +582,70 @@ export default function StaffAccountsAdmin() {
               ))}
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-slate-200/80">
               <table className="min-w-full text-sm">
-                <thead className="bg-slate-100 text-slate-600">
+                <thead className="bg-slate-50/90 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200/80">
                   <tr>
-                    <th className="p-2"><input type="checkbox" onChange={(e) => selectAllPage(e.target.checked)} /></th>
-                    <th className="p-2">Mã</th>
-                    <th className="p-2">Tên</th>
-                    <th className="p-2">Email</th>
-                    <th className="p-2">Vai trò</th>
-                    <th className="p-2">Trạng thái</th>
-                    <th className="p-2">Ngày tạo</th>
-                    <th className="p-2">Kích hoạt</th>
-                    <th className="p-2 text-center">Thao tác</th>
+                    <th className="py-3.5 px-4 text-left"><input type="checkbox" className="rounded border-slate-300" onChange={(e) => selectAllPage(e.target.checked)} /></th>
+                    <th className="py-3.5 px-4 text-left">Mã</th>
+                    <th className="py-3.5 px-4 text-left">Tài khoản</th>
+                    <th className="py-3.5 px-4 text-left">Email</th>
+                    <th className="py-3.5 px-4 text-center">Vai trò</th>
+                    <th className="py-3.5 px-4 text-center">Trạng thái</th>
+                    <th className="py-3.5 px-4 text-left">Ngày tạo</th>
+                    <th className="py-3.5 px-4 text-center">Kích hoạt</th>
+                    <th className="py-3.5 px-4 text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100">
                   {pageItems.map(a => (
-                    <tr key={a.id} className="border-t border-slate-100 hover:bg-slate-50">
-                      <td className="p-2"><input type="checkbox" checked={!!selected[a.id]} onChange={() => toggleSelect(a.id)} /></td>
-                      <td className="p-2">{a.id}</td>
-                      <td className="p-2 flex items-center gap-2"><Avatar src={a.name} alt={a.name} />{a.name}</td>
-                      <td className="p-2">{a.email}</td>
-                      <td className="p-2 text-center">{a.role}</td>
-                      <td className="p-2">
-                        <div className="flex items-center justify-center gap-2">
-                          <span title={a.status} className={`${a.status === 'ACTIVATE' ? 'bg-green-500' : a.status === 'BLOCKED' ? 'bg-red-500' : 'bg-yellow-500'} w-3 h-3 rounded-full animate-pulse`} />
+                    <tr key={a.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3.5 px-4"><input type="checkbox" className="rounded border-slate-300" checked={!!selected[a.id]} onChange={() => toggleSelect(a.id)} /></td>
+                      <td className="py-3.5 px-4 text-slate-500 tabular-nums font-medium">#{a.id}</td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <Avatar src={a.name} alt={a.name} />
+                          <span className="font-medium text-slate-900">{a.name}</span>
                         </div>
                       </td>
-                      <td className="p-2">{new Date(a.createdAt).toLocaleDateString()}</td>
-                      <td className="p-2 text-center">
+                      <td className="py-3.5 px-4 text-slate-600">{a.email}</td>
+                      <td className="py-3.5 px-4 text-center">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+                          {a.role}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-center">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${a.status === 'ACTIVATE' ? 'bg-emerald-50 text-emerald-700' : a.status === 'BLOCKED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${a.status === 'ACTIVATE' ? 'bg-emerald-500' : a.status === 'BLOCKED' ? 'bg-rose-500' : 'bg-amber-500'}`} />
+                          {a.status === 'ACTIVATE' ? 'Hoạt động' : a.status === 'BLOCKED' ? 'Bị khóa' : 'Tạm ngừng'}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-500 tabular-nums">{new Date(a.createdAt).toLocaleDateString()}</td>
+                      <td className="py-3.5 px-4 text-center">
                         <label className="inline-flex items-center cursor-pointer select-none">
                           <input type="checkbox" checked={!!a.enabled} onChange={() => {
                             if (a.enabled) {
-                              if (!window.confirm('Xác nhận ngừng hoạt động tài khoản này?')) return;
+                              setConfirmAction({
+                                title: "Ngừng hoạt động tài khoản",
+                                message: `Xác nhận ngừng hoạt động tài khoản "${a.name}"?`,
+                                confirmLabel: "Xác nhận",
+                                isDanger: false,
+                                onConfirm: () => toggleStatus(a.id)
+                              });
+                              return;
                             }
                             toggleStatus(a.id);
                           }} className="sr-only" />
-                          <span className={`${a.enabled ? 'bg-green-500' : 'bg-slate-300'} w-10 h-5 rounded-full relative inline-block transition-colors`}>
-                            <span className={`transform transition-transform inline-block w-4 h-4 bg-white rounded-full absolute top-0.5 ${a.enabled ? 'left-5' : 'left-0.5'}`} />
+                          <span className={`${a.enabled ? 'bg-emerald-500' : 'bg-slate-200'} w-9 h-5 rounded-full relative inline-block transition-colors`}>
+                            <span className={`transform transition-transform inline-block w-4 h-4 bg-white rounded-full shadow-sm absolute top-0.5 ${a.enabled ? 'left-4.5' : 'left-0.5'}`} />
                           </span>
                         </label>
                       </td>
-                      <td className="p-2 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <button onClick={() => openEdit(a)} className="px-2 py-1 bg-blue-100 text-blue-700 rounded-lg"><UserPen className="w-4 h-4" /></button>
-                          {isAdmin && <button onClick={() => blockAccount(a.id)} className="px-2 py-1 bg-orange-100 text-orange-700 rounded-lg"><Ban className="w-4 h-4" /></button>}
-                          <button onClick={() => deleteAccount(a.id)} className="px-2 py-1 bg-red-100 text-red-700 rounded-lg"><Trash2 className="w-4 h-4" /></button>
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button title="Chỉnh sửa" onClick={() => openEdit(a)} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"><UserPen className="w-4 h-4" /></button>
+                          {isAdmin && <button title="Khóa tài khoản" onClick={() => blockAccount(a.id)} className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"><Ban className="w-4 h-4" /></button>}
+                          <button title="Xóa tài khoản" onClick={() => deleteAccount(a.id)} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"><Trash2 className="w-4 h-4" /></button>
                         </div>
                       </td>
                     </tr>
@@ -580,111 +657,171 @@ export default function StaffAccountsAdmin() {
         </div>
 
         {/* Pagination */}
-        <div className="flex items-center justify-center gap-3 mt-2">
-          <button onClick={() => setPage(p => Math.max(1, p - 1))} className="px-3 py-2 border rounded-lg bg-white shadow-sm"><ChevronLeft className="w-4 h-4" /></button>
-          <div className="px-3 py-2 bg-white rounded-lg border shadow-sm">{page} / {totalPages}</div>
-          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} className="px-3 py-2 border rounded-lg bg-white shadow-sm"><ChevronRight className="w-4 h-4" /></button>
+        <div className="flex items-center justify-center gap-2 mt-2">
+          <button onClick={() => setPage(p => Math.max(1, p - 1))} className="p-2 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 text-slate-600 shadow-sm transition"><ChevronLeft className="w-4 h-4" /></button>
+          <div className="px-4 py-1.5 bg-white rounded-xl border border-slate-200 text-sm font-medium text-slate-700 shadow-sm tabular-nums">{page} / {totalPages}</div>
+          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} className="p-2 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 text-slate-600 shadow-sm transition"><ChevronRight className="w-4 h-4" /></button>
         </div>
       </div>
 
       {/* Edit modal */}
       <AnimatePresence>
         {editing && (
-          <motion.div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <motion.div className="bg-white rounded-xl p-4 w-full max-w-md" initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}>
-              <h3 className="text-lg font-semibold mb-3">Chỉnh sửa tài khoản</h3>
-              <div className="space-y-2">
-                <div>
-                  <label className="text-xs">Họ & tên</label>
-                  <input className={`w-full border rounded px-3 py-2 ${editingErrors.name ? 'border-red-500' : ''}`} value={editing.name ?? ''} onChange={e => setEditing(prev => ({
-                    ...(prev as EditableAccount),
-                    name: e.target.value
-                  }))} />
-                  {editingErrors.name && <div className="text-red-500 text-xs">{editingErrors.name}</div>}
+          <motion.div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 w-full max-w-lg max-h-[90vh] overflow-y-auto" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }}>
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur z-10">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 bg-blue-50 text-blue-600 rounded-xl border border-blue-100">
+                    <UserPen className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-slate-900">Chỉnh sửa tài khoản</h3>
+                    <p className="text-xs text-slate-500">Cập nhật thông tin và phân quyền người dùng</p>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-xs">Email</label>
-                  <input className={`w-full border rounded px-3 py-2 ${editingErrors.email ? 'border-red-500' : ''}`} value={editing.email ?? ''} onChange={e => setEditing(prev => ({
-                    ...(prev as EditableAccount),
-                    email: e.target.value
-                  }))} />
-                  {editingErrors.email && <div className="text-red-500 text-xs">{editingErrors.email}</div>}
+                <button onClick={closeEdit} className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition text-lg leading-none" aria-label="Đóng">×</button>
+              </div>
+
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Họ & tên</label>
+                    <input
+                      className={`w-full border bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition ${editingErrors.name ? 'border-rose-400' : 'border-slate-200'}`}
+                      value={editing.name ?? ''}
+                      onChange={e => setEditing(prev => ({
+                        ...(prev as EditableAccount),
+                        name: e.target.value
+                      }))}
+                    />
+                    {editingErrors.name && <div className="text-rose-500 text-xs mt-1">{editingErrors.name}</div>}
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">SĐT</label>
+                    <input
+                      className={`w-full border bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition ${editingErrors.phone ? 'border-rose-400' : 'border-slate-200'}`}
+                      value={editing.phone ?? ''}
+                      onChange={e => setEditing(prev => ({
+                        ...(prev as EditableAccount),
+                        phone: e.target.value
+                      }))}
+                    />
+                    {editingErrors.phone && <div className="text-rose-500 text-xs mt-1">{editingErrors.phone}</div>}
+                  </div>
                 </div>
-                <div>
-                  <label className="text-xs">SĐT</label>
-                  <input className={`w-full border rounded px-3 py-2 ${editingErrors.phone ? 'border-red-500' : ''}`} value={editing.phone ?? ''} onChange={e => setEditing(prev => ({
-                    ...(prev as EditableAccount),
-                    phone: e.target.value
-                  }))} />
-                  {editingErrors.phone && <div className="text-red-500 text-xs">{editingErrors.phone}</div>}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Email</label>
+                    <input
+                      className={`w-full border bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition ${editingErrors.email ? 'border-rose-400' : 'border-slate-200'}`}
+                      value={editing.email ?? ''}
+                      onChange={e => setEditing(prev => ({
+                        ...(prev as EditableAccount),
+                        email: e.target.value
+                      }))}
+                    />
+                    {editingErrors.email && <div className="text-rose-500 text-xs mt-1">{editingErrors.email}</div>}
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Vai trò</label>
+                    <select
+                      className="w-full border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+                      value={editing.role ?? ''}
+                      onChange={e => setEditing(prev => ({ ...(prev as EditableAccount), role: e.target.value }))}
+                    >
+                      <option value="">Chọn vai trò</option>
+                      {roleOptions.map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-xs">Vai trò</label>
-                  <select className="w-full border rounded px-2 py-2" value={editing.role ?? ''} onChange={e => setEditing(prev => ({ ...(prev as EditableAccount), role: e.target.value }))}>
-                    <option value="">Chọn vai trò</option>
-                    {roleOptions.map(r => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                </div>
-                <div className="border-t pt-3 mt-3 space-y-2">
+
+                <div className="border-t border-slate-100 pt-4 mt-2 space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold">Đổi mật khẩu (ADMIN)</label>
-                    <div className="flex items-center gap-2 text-[11px] text-gray-500">
-                      <span>Yêu cầu role ADMIN</span>
+                    <label className="text-xs font-semibold text-slate-700">Đổi mật khẩu (ADMIN)</label>
+                    <div className="flex items-center gap-2 text-xs text-slate-500">
                       <button
                         type="button"
-                        className="text-emerald-600 font-semibold flex items-center gap-1"
+                        className="text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
                         onClick={() => setShowPassword(v => !v)}
                       >
-                        {showPassword ? <FaEyeSlash /> : <FaEye />} {showPassword ? 'Ẩn' : 'Hiển thị'}
+                        {showPassword ? <FaEyeSlash /> : <FaEye />} {showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                       </button>
                     </div>
                   </div>
                   
                   {/* Password requirements */}
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-2 text-xs text-blue-800 space-y-1">
-                    <div className="font-semibold mb-1">Yêu cầu mật khẩu:</div>
-                    <div className="flex items-center gap-2">
-                      <span className={passwordInput.newPassword.length >= 6 ? 'text-green-600' : 'text-gray-400'}>✓</span>
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs text-slate-600 grid grid-cols-2 gap-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className={passwordInput.newPassword.length >= 6 ? 'text-emerald-600 font-bold' : 'text-slate-400'}>✓</span>
                       <span>Tối thiểu 8 ký tự</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className={/[A-Z]/.test(passwordInput.newPassword) ? 'text-green-600' : 'text-gray-400'}>✓</span>
-                      <span>Ít nhất 1 chữ hoa (A-Z)</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={/[A-Z]/.test(passwordInput.newPassword) ? 'text-emerald-600 font-bold' : 'text-slate-400'}>✓</span>
+                      <span>Ít nhất 1 chữ hoa</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className={/[0-9]/.test(passwordInput.newPassword) ? 'text-green-600' : 'text-gray-400'}>✓</span>
-                      <span>Ít nhất 1 chữ số (0-9)</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={/[0-9]/.test(passwordInput.newPassword) ? 'text-emerald-600 font-bold' : 'text-slate-400'}>✓</span>
+                      <span>Ít nhất 1 chữ số</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className={/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(passwordInput.newPassword) ? 'text-green-600' : 'text-gray-400'}>✓</span>
-                      <span>Ít nhất 1 ký tự đặc biệt (!@#$%...)</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(passwordInput.newPassword) ? 'text-emerald-600 font-bold' : 'text-slate-400'}>✓</span>
+                      <span>1 ký tự đặc biệt</span>
                     </div>
                   </div>
                   
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Mật khẩu mới"
-                    className="w-full border rounded px-3 py-2"
-                    value={passwordInput.newPassword}
-                    onChange={e => setPasswordInput(prev => ({ ...prev, newPassword: e.target.value }))}
-                  />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Nhập lại mật khẩu mới"
-                    className="w-full border rounded px-3 py-2"
-                    value={passwordInput.confirm}
-                    onChange={e => setPasswordInput(prev => ({ ...prev, confirm: e.target.value }))}
-                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Mật khẩu mới"
+                      className="w-full border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+                      value={passwordInput.newPassword}
+                      onChange={e => setPasswordInput(prev => ({ ...prev, newPassword: e.target.value }))}
+                    />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Nhập lại mật khẩu"
+                      className="w-full border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+                      value={passwordInput.confirm}
+                      onChange={e => setPasswordInput(prev => ({ ...prev, confirm: e.target.value }))}
+                    />
+                  </div>
                   <div className="flex justify-end">
-                    <button onClick={resetPassword} className="px-3 py-2 bg-emerald-600 text-white rounded flex items-center gap-2">
+                    <button onClick={resetPassword} className="px-3.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-xs font-medium rounded-xl flex items-center gap-1.5 transition">
                       <FaLock /> Đổi mật khẩu
                     </button>
                   </div>
                 </div>
-                <div className="flex justify-end gap-2 mt-3">
-                  <button onClick={closeEdit} className="px-3 py-2 bg-gray-200 rounded">Hủy</button>
-                  <button onClick={saveEditing} className="px-3 py-2 bg-indigo-600 text-white rounded flex items-center gap-2"><FaLock /> Lưu</button>
-                </div>
+              </div>
+
+              <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex justify-end gap-2.5 rounded-b-2xl">
+                <button onClick={closeEdit} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition">Hủy</button>
+                <button onClick={saveEditing} className="px-4 py-2 text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm flex items-center gap-2 transition">Lưu thay đổi</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Confirm action modal */}
+      <AnimatePresence>
+        {confirmAction && (
+          <motion.div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 w-full max-w-sm overflow-hidden" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }}>
+              <div className="px-6 py-4 border-b border-slate-100">
+                <h3 className="text-base font-semibold text-slate-900">{confirmAction.title}</h3>
+              </div>
+              <div className="px-6 py-4 text-sm text-slate-600">
+                {confirmAction.message}
+              </div>
+              <div className="px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 flex justify-end gap-2">
+                <button onClick={() => setConfirmAction(null)} className="px-4 py-1.5 text-sm font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition">Hủy</button>
+                <button
+                  onClick={() => { confirmAction.onConfirm(); setConfirmAction(null); }}
+                  className={`px-4 py-1.5 text-sm font-medium text-white rounded-xl shadow-sm transition ${confirmAction.isDanger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-slate-900 hover:bg-slate-800'}`}
+                >
+                  {confirmAction.confirmLabel || 'Xác nhận'}
+                </button>
               </div>
             </motion.div>
           </motion.div>

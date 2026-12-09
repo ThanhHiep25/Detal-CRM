@@ -7,7 +7,7 @@ import { AuthAPI } from '../../services/auth';
 import { UserObject } from '../../type/user';
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3';
 import { Eye, EyeOff } from 'lucide-react';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 
 // Local type for login response data to avoid importing from services and keep types explicit
 interface LoginData {
@@ -262,7 +262,6 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => 
   if (!isOpen) return null;
   return (
     <GoogleReCaptchaProvider reCaptchaKey={import.meta.env.VITE_NEXT_PUBLIC_RECAPTCHA_SITE_KE || ''}>
-      <ToastContainer />
       <motion.div className="absolute w-full h-screen top-0 left-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-3xl" variants={backdropVariants} initial="hidden" animate="visible" exit="hidden" onClick={onClose}>
         <motion.div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-xl mx-4 md:mx-0 relative" variants={modalVariants} onClick={(e) => e.stopPropagation()}>
           <button onClick={onClose} className="absolute top-2 right-2 text-gray-400 hover:text-gray-600 transition-colors" aria-label="Close modal">

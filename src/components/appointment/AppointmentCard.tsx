@@ -31,15 +31,18 @@ export function AppointmentCard({ appointment, top, height, customColor, leftPer
         position: 'absolute',
         top: `${top}px`,
         height: `${height}px`,
-        minHeight: '80px',
+        minHeight: '76px',
         backgroundColor: color.light,
         borderLeft: `4px solid ${color.main}`,
-        borderRadius: '4px',
-        p: 1,
+        borderRadius: '10px',
+        boxShadow: '0 1px 3px rgba(15, 23, 42, 0.06)',
+        p: 1.25,
         overflow: 'hidden',
         cursor: 'pointer',
+        transition: 'all 0.15s ease',
         '&:hover': {
-          opacity: 0.8,
+          boxShadow: '0 4px 12px rgba(15, 23, 42, 0.10)',
+          transform: 'translateY(-1px)',
         },
         // conditional horizontal positioning: use percentage-based layout when provided
         ...(leftPercent !== undefined && widthPercent !== undefined
@@ -59,17 +62,17 @@ export function AppointmentCard({ appointment, top, height, customColor, leftPer
             }
             catch (err) { console.warn('app:navigate dispatch failed', err); }
           }}
-          sx={{ position: 'absolute', bottom: 6, right: 6, minWidth: 0, padding: '4px 6px', fontSize: '0.7rem' }}>
+          sx={{ position: 'absolute', bottom: 6, right: 6, minWidth: 0, padding: '2px 8px', fontSize: '0.7rem', borderRadius: '8px', textTransform: 'none', fontWeight: 600, backgroundColor: 'rgba(255,255,255,0.85)' }}>
           Điều trị
         </Button>
       )}
-      <Typography variant="body2" fontWeight="bold" color={color.text} noWrap>
+      <Typography variant="body2" fontWeight="bold" color={color.text} noWrap sx={{ fontSize: '0.82rem' }}>
         {appointment.customerName}
       </Typography>
-      <Typography variant="caption" color={color.text} noWrap>
+      <Typography variant="caption" color={color.text} noWrap display="block" sx={{ opacity: 0.9 }}>
         {appointment.service}
       </Typography>
-      <Typography variant="caption" display="block" color="text.secondary">
+      <Typography variant="caption" display="block" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.72rem', mt: 0.25 }}>
         {appointment.startTime} - {appointment.endTime}
       </Typography>
     </Box>

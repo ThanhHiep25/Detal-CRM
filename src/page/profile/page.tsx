@@ -305,11 +305,6 @@ const ProfilePage: React.FC = () => {
     }
 
     // Variants cho các animation
-    const containerVariants = {
-        hidden: { opacity: 0, y: 20 },
-        visible: { opacity: 1, y: 0, transition: { duration: 0.5, staggerChildren: 0.2 } },
-    };
-
     const itemVariants = {
         hidden: { opacity: 0, y: 20 },
         visible: { opacity: 1, y: 0 },
@@ -322,320 +317,256 @@ const ProfilePage: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-purple-50 via-blue-50 to-pink-50 p-4 sm:p-6 lg:p-8">
-            <motion.button
-                onClick={() => window.history.back()}
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.95 }}
-                className='h-12 w-12 mb-6 bg-white shadow-lg rounded-xl flex items-center justify-center hover:shadow-xl hover:bg-purple-50 transition-all duration-300 border border-purple-100'>
-                <Undo2 className="text-purple-600" size={24} />
-            </motion.button>
-            <motion.div
-                className="max-w-6xl mx-auto space-y-8"
-                variants={containerVariants}
-                initial="hidden"
-                animate="visible"
-            >
-                {/* Thông tin cá nhân */}
-                <motion.div
-                    className="bg-white rounded-3xl shadow-2xl overflow-hidden p-8 md:p-10 flex flex-col md:flex-row items-center md:items-start gap-8 relative border border-purple-100"
-                    variants={itemVariants}
-                    whileHover={{ y: -4, shadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)" }}
-                >
-                    <div className="absolute top-6 right-6">
+        <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+            <div className="max-w-5xl mx-auto space-y-5">
+                {/* Top Header */}
+                <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-4 shadow-sm flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                        <button
+                            onClick={() => window.history.back()}
+                            className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition flex-shrink-0"
+                            aria-label="Quay lại"
+                        >
+                            <Undo2 className="w-4 h-4" />
+                        </button>
+                        <div>
+                            <h1 className="text-xl font-semibold tracking-tight text-slate-900">Hồ sơ cá nhân</h1>
+                            <p className="text-xs sm:text-sm text-slate-500">Quản lý thông tin cá nhân và lịch sử đặt hẹn của bạn</p>
+                        </div>
+                    </div>
+                    <div>
                         {isEditing ? (
-                            <div className="flex gap-3">
-                                <motion.button 
-                                    onClick={handleSave} 
-                                    whileHover={{ scale: 1.05 }}
-                                    whileTap={{ scale: 0.95 }}
-                                    className="bg-gradient-to-r from-green-500 to-emerald-600 cursor-pointer text-white px-6 py-2.5 rounded-xl font-semibold hover:shadow-lg transition-all duration-300">
-                                    Lưu
-                                </motion.button>
-                                <motion.button 
-                                    onClick={handleCancelEdit} 
-                                    whileHover={{ scale: 1.05 }}
-                                    whileTap={{ scale: 0.95 }}
-                                    className="bg-gradient-to-r from-gray-400 to-gray-500 cursor-pointer text-white px-6 py-2.5 rounded-xl font-semibold hover:shadow-lg transition-all duration-300">
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={handleCancelEdit}
+                                    className="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition"
+                                >
                                     Hủy
-                                </motion.button>
+                                </button>
+                                <button
+                                    onClick={handleSave}
+                                    className="px-4 py-2 text-xs sm:text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm transition"
+                                >
+                                    Lưu thay đổi
+                                </button>
                             </div>
                         ) : (
-                            <motion.button 
-                                onClick={handleEdit} 
-                                whileHover={{ scale: 1.05 }}
-                                whileTap={{ scale: 0.95 }}
-                                className="bg-gradient-to-r from-purple-500 to-indigo-600 cursor-pointer text-white px-6 py-2.5 rounded-xl font-semibold hover:shadow-lg transition-all duration-300">
+                            <button
+                                onClick={handleEdit}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm transition"
+                            >
+                                <Edit2 className="w-3.5 h-3.5" />
                                 Chỉnh sửa
-                            </motion.button>
+                            </button>
                         )}
                     </div>
-                    <div className="relative w-36 h-36 flex-shrink-0 flex flex-col gap-2 items-center justify-center">
-                        <motion.div
-                            whileHover={{ scale: 1.05, rotate: 5 }}
-                            className="relative"
-                        >
-                            <motion.img
-                                src={profile.avatarUrl || userMe.avatarUrl || '/images/default-avatar.jpg'}
-                                alt="Ảnh đại diện"
-                                style={{ width: '144px', height: '144px', objectFit: 'cover' }}
-                                className="rounded-full border-4 border-gradient-to-br from-purple-400 to-pink-400 shadow-xl ring-4 ring-purple-100"
-                            />
-                            <div className="absolute -bottom-2 -right-2 w-8 h-8 bg-green-500 rounded-full border-4 border-white shadow-lg"></div>
-                        </motion.div>
+                </div>
+
+                {/* Thông tin cá nhân */}
+                <motion.div
+                    className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-8 flex flex-col md:flex-row items-center md:items-start gap-6 sm:gap-8"
+                    variants={itemVariants}
+                    initial="hidden"
+                    animate="visible"
+                >
+                    <div className="relative flex-shrink-0">
+                        <img
+                            src={profile.avatarUrl || userMe.avatarUrl || '/images/default-avatar.jpg'}
+                            alt="Ảnh đại diện"
+                            className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-2 border-slate-100 shadow-sm"
+                        />
+                        <div className="absolute bottom-1 right-1 w-4 h-4 bg-emerald-500 rounded-full border-2 border-white shadow-sm" title="Đang hoạt động" />
                     </div>
-                    <div className="text-center md:text-left flex-grow">
+
+                    <div className="w-full flex-grow">
                         {isEditing ? (
-                            <div className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Địa chỉ</label>
-                                    <input type="text" name="address" value={formData?.address || ''} onChange={handleInputChange}
-                                        className="text-md sm:text-lg text-gray-700 border-2 border-gray-200 w-full p-3 rounded-xl focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all duration-200 bg-gray-50" placeholder="Nhập địa chỉ của bạn" />
-                                    {formErrors.address && <div className="text-sm text-red-600 mt-1 flex items-center gap-1">⚠ {formErrors.address}</div>}
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Số điện thoại</label>
+                                    <label className="block text-xs font-medium text-slate-600 mb-1">Số điện thoại</label>
                                     <input type="text" name="phone" value={formData?.phone || ''} onChange={handleInputChange}
-                                        className="text-md sm:text-lg text-gray-700 border-2 border-gray-200 w-full p-3 rounded-xl focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all duration-200 bg-gray-50" placeholder="Nhập số điện thoại" />
-                                    {formErrors.phone && <div className="text-sm text-red-600 mt-1 flex items-center gap-1">⚠ {formErrors.phone}</div>}
+                                        className="w-full border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition" placeholder="Nhập số điện thoại" />
+                                    {formErrors.phone && <div className="text-xs text-rose-600 mt-1">{formErrors.phone}</div>}
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Ngày sinh</label>
+                                    <label className="block text-xs font-medium text-slate-600 mb-1">Ngày sinh</label>
                                     <input type="date" name="birthDate" value={formData?.birthDate || ''} onChange={handleInputChange}
-                                        className="text-md sm:text-lg text-gray-700 border-2 border-gray-200 w-full p-3 rounded-xl focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all duration-200 bg-gray-50" placeholder="Ngày sinh" />
-                                    {formErrors.birthDate && <div className="text-sm text-red-600 mt-1 flex items-center gap-1">⚠ {formErrors.birthDate}</div>}
+                                        className="w-full border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition" />
+                                    {formErrors.birthDate && <div className="text-xs text-rose-600 mt-1">{formErrors.birthDate}</div>}
                                 </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Giới tính</label>
-                                    <div className="flex items-center gap-3">
-                                        <motion.button 
-                                            type="button" 
-                                            aria-pressed={formData?.gender === 'male'} 
-                                            title="Nam" 
-                                            onClick={() => formData && setFormData({ ...formData, gender: 'male' })}
-                                            whileHover={{ scale: 1.05 }}
-                                            whileTap={{ scale: 0.95 }}
-                                            className={`px-5 py-2.5 rounded-xl font-medium transition-all duration-200 ${formData?.gender === 'male' ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg' : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-blue-300'}`}>
-                                            Nam
-                                        </motion.button>
-                                        <motion.button 
-                                            type="button" 
-                                            aria-pressed={formData?.gender === 'female'} 
-                                            title="Nữ" 
-                                            onClick={() => formData && setFormData({ ...formData, gender: 'female' })}
-                                            whileHover={{ scale: 1.05 }}
-                                            whileTap={{ scale: 0.95 }}
-                                            className={`px-5 py-2.5 rounded-xl font-medium transition-all duration-200 ${formData?.gender === 'female' ? 'bg-gradient-to-r from-pink-500 to-pink-600 text-white shadow-lg' : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-pink-300'}`}>
-                                            Nữ
-                                        </motion.button>
-                                        <motion.button 
-                                            type="button" 
-                                            aria-pressed={formData?.gender === 'other'} 
-                                            title="Khác" 
-                                            onClick={() => formData && setFormData({ ...formData, gender: 'other' })}
-                                            whileHover={{ scale: 1.05 }}
-                                            whileTap={{ scale: 0.95 }}
-                                            className={`px-5 py-2.5 rounded-xl font-medium transition-all duration-200 ${formData?.gender === 'other' ? 'bg-gradient-to-r from-purple-500 to-purple-600 text-white shadow-lg' : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-purple-300'}`}>
-                                            Khác
-                                        </motion.button>
+                                <div className="sm:col-span-2">
+                                    <label className="block text-xs font-medium text-slate-600 mb-1">Địa chỉ</label>
+                                    <input type="text" name="address" value={formData?.address || ''} onChange={handleInputChange}
+                                        className="w-full border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition" placeholder="Nhập địa chỉ của bạn" />
+                                    {formErrors.address && <div className="text-xs text-rose-600 mt-1">{formErrors.address}</div>}
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <label className="block text-xs font-medium text-slate-600 mb-1.5">Giới tính</label>
+                                    <div className="flex items-center gap-2">
+                                        {(['male', 'female', 'other'] as const).map((g) => (
+                                            <button
+                                                key={g}
+                                                type="button"
+                                                aria-pressed={formData?.gender === g}
+                                                onClick={() => formData && setFormData({ ...formData, gender: g })}
+                                                className={`px-4 py-1.5 rounded-xl text-xs font-medium transition ${formData?.gender === g ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'}`}
+                                            >
+                                                {g === 'male' ? 'Nam' : g === 'female' ? 'Nữ' : 'Khác'}
+                                            </button>
+                                        ))}
                                     </div>
                                 </div>
                             </div>
                         ) : (
-                            <>
-                                <div className="flex items-center justify-center md:justify-start mb-4">
-                                    <h2 className="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-                                        {/* Show full name if available, else username */}
+                            <div className="space-y-4">
+                                <div className="text-center md:text-left">
+                                    <h2 className="text-2xl font-bold text-slate-900">
                                         {userMe.fullName || userMe.username || 'Chưa cập nhật tên'}
                                     </h2>
+                                    <p className="text-sm text-slate-500 mt-0.5">{userMe.email || 'Chưa cập nhật email'}</p>
                                 </div>
-                                <div className="space-y-3">
-                                    <p className="text-md sm:text-lg text-gray-700 flex items-center gap-3">
-                                        <span className="font-semibold text-purple-600 min-w-[120px]">Email</span> 
-                                        <span className="bg-purple-50 px-4 py-2 rounded-lg flex-1">{userMe.email || 'Chưa cập nhật'}</span>
-                                    </p>
-                                    <p className="text-md sm:text-lg text-gray-700 flex items-center gap-3">
-                                        <span className="font-semibold text-blue-600 min-w-[120px]">Điện thoại</span> 
-                                        <span className="bg-blue-50 px-4 py-2 rounded-lg flex-1">{profile.phone || userMe.phone || 'Chưa cập nhật'}</span>
-                                    </p>
-                                    <p className="text-md sm:text-lg text-gray-700 flex items-center gap-3">
-                                        <span className="font-semibold text-green-600 min-w-[120px]">Địa chỉ</span> 
-                                        <span className="bg-green-50 px-4 py-2 rounded-lg flex-1">{profile.address || userMe.address || 'Chưa cập nhật'}</span>
-                                    </p>
-                                    <p className="text-md sm:text-lg text-gray-700 flex items-center gap-3">
-                                        <span className="font-semibold text-pink-600 min-w-[120px]">Ngày sinh</span> 
-                                        <span className="bg-pink-50 px-4 py-2 rounded-lg flex-1">{profile.birthDate || userMe.birthDate || 'Chưa cập nhật'}</span>
-                                    </p>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                                    <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
+                                        <div className="text-xs font-medium text-slate-400">Điện thoại</div>
+                                        <div className="text-sm font-semibold text-slate-800 mt-0.5 tabular-nums">{profile.phone || userMe.phone || 'Chưa cập nhật'}</div>
+                                    </div>
+                                    <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
+                                        <div className="text-xs font-medium text-slate-400">Ngày sinh</div>
+                                        <div className="text-sm font-semibold text-slate-800 mt-0.5 tabular-nums">{profile.birthDate || userMe.birthDate || 'Chưa cập nhật'}</div>
+                                    </div>
+                                    <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
+                                        <div className="text-xs font-medium text-slate-400">Giới tính</div>
+                                        <div className="text-sm font-semibold text-slate-800 mt-0.5">
+                                            {(() => {
+                                                const g = (profile.gender || userMe.gender || '').toLowerCase();
+                                                if (g === 'male' || g === 'nam') return 'Nam';
+                                                if (g === 'female' || g === 'nữ' || g === 'nu') return 'Nữ';
+                                                if (g === 'other' || g === 'khác') return 'Khác';
+                                                return 'Chưa cập nhật';
+                                            })()}
+                                        </div>
+                                    </div>
+                                    <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
+                                        <div className="text-xs font-medium text-slate-400">Địa chỉ</div>
+                                        <div className="text-sm font-semibold text-slate-800 mt-0.5 truncate" title={profile.address || userMe.address || ''}>{profile.address || userMe.address || 'Chưa cập nhật'}</div>
+                                    </div>
                                 </div>
-                                <p className="text-md sm:text-lg text-gray-700 flex items-center gap-3 mt-3">
-                                    <span className="font-semibold text-gray-700 min-w-[120px]">Giới tính</span>
-                                    {(() => {
-                                        const g = (profile.gender || userMe.gender || '').toLowerCase();
-                                        if (g === 'male' || g === 'nam') return (<span className="bg-blue-50 px-4 py-2 rounded-lg text-blue-600 font-medium">Nam</span>);
-                                        if (g === 'female' || g === 'nữ' || g === 'nu') return (<span className="bg-pink-50 px-4 py-2 rounded-lg text-pink-600 font-medium">Nữ</span>);
-                                        if (g === 'other' || g === 'khác') return (<span className="bg-purple-50 px-4 py-2 rounded-lg text-purple-700 font-medium">Khác</span>);
-                                        return (<span className="bg-gray-50 px-4 py-2 rounded-lg text-gray-500">Chưa cập nhật</span>);
-                                    })()}
-                                </p>
-                            </>
+                            </div>
                         )}
                     </div>
                 </motion.div>
 
-                {/* Thông tin bổ sung */}
-                <motion.div
-                    className="bg-white rounded-3xl shadow-2xl overflow-hidden p-8 md:p-10 border border-purple-100"
-                    variants={itemVariants}
-                    whileHover={{ y: -4 }}
-                >
-                    <h2 className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent mb-8 pb-4 border-b-2 border-purple-200">
-                        Thông Tin Bổ Sung
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
-                        <motion.div 
-                            whileHover={{ scale: 1.05, y: -4 }}
-                            className="bg-gradient-to-br from-blue-50 to-blue-100 p-6 rounded-2xl shadow-lg border border-blue-200">
-                            <p className="font-semibold text-blue-600 mb-2">Ngày tạo tài khoản</p>
-                            <p className="text-xl font-bold text-gray-800">{userMe.createdAt ? new Date(userMe.createdAt).toLocaleDateString('vi-VN') : '-'}</p>
-                        </motion.div>
-                        <motion.div 
-                            whileHover={{ scale: 1.05, y: -4 }}
-                            className="bg-gradient-to-br from-green-50 to-green-100 p-6 rounded-2xl shadow-lg border border-green-200">
-                            <p className="font-semibold text-green-600 mb-2">Cập nhật gần nhất</p>
-                            <p className="text-xl font-bold text-gray-800">{userMe.updatedAt ? new Date(userMe.updatedAt).toLocaleDateString('vi-VN') : '-'}</p>
-                        </motion.div>
-                        <motion.div 
-                            whileHover={{ scale: 1.05, y: -4 }}
-                            className="bg-gradient-to-br from-purple-50 to-purple-100 p-6 rounded-2xl shadow-lg border border-purple-200">
-                            <p className="font-semibold text-purple-600 mb-2">Vai trò</p>
-                            <p className="text-xl font-bold text-gray-800">{userMe.role || '-'}</p>
-                        </motion.div>
+                {/* Thông tin tài khoản (3 KPI cards) */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Ngày tạo tài khoản</div>
+                        <div className="text-lg font-bold text-slate-900 mt-1 tabular-nums">{userMe.createdAt ? new Date(userMe.createdAt).toLocaleDateString('vi-VN') : '-'}</div>
                     </div>
-                </motion.div>
+                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Cập nhật gần nhất</div>
+                        <div className="text-lg font-bold text-slate-900 mt-1 tabular-nums">{userMe.updatedAt ? new Date(userMe.updatedAt).toLocaleDateString('vi-VN') : '-'}</div>
+                    </div>
+                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-blue-600">Vai trò</div>
+                        <div className="text-lg font-bold text-blue-700 mt-1">{userMe.role || '-'}</div>
+                    </div>
+                </div>
 
-                {/* Lịch sử điều trị / lịch sử đặt hẹn */}
-                <motion.div
-                    className="bg-white rounded-3xl shadow-2xl overflow-hidden p-8 md:p-10 border border-purple-100"
-                    variants={itemVariants}
-                    whileHover={{ y: -4 }}
-                >
-                    <h2 className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent mb-8 pb-4 border-b-2 border-purple-200">
-                        Lịch Sử Đặt Hẹn
-                    </h2>
-                    <div className="overflow-x-auto rounded-2xl border border-gray-200">
-                        <table className="min-w-full table-auto">
-                            <thead className="bg-gradient-to-r from-purple-50 to-pink-50 border-b-2 border-purple-200">
+                {/* Lịch sử đặt hẹn */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                        <h2 className="text-base font-semibold text-slate-900">Lịch sử đặt hẹn</h2>
+                        <span className="text-xs font-medium text-slate-500 tabular-nums">{sortedAppointments.length} lịch hẹn</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="min-w-full text-sm">
+                            <thead className="bg-slate-50/90 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200/80">
                                 <tr>
-                                    <th className="px-6 py-4 text-left text-xs font-bold text-purple-700 uppercase tracking-wider">Ngày hẹn</th>
-                                    <th className="px-6 py-4 text-left text-xs font-bold text-purple-700 uppercase tracking-wider">Trạng thái</th>
-                                    <th className="px-6 py-4 text-left text-xs font-bold text-purple-700 uppercase tracking-wider">Ghi chú</th>
-                                    <th className="px-6 py-4 text-left text-xs font-bold text-purple-700 uppercase tracking-wider">
+                                    <th className="py-3.5 px-4 text-left">Ngày hẹn</th>
+                                    <th className="py-3.5 px-4 text-left">Trạng thái</th>
+                                    <th className="py-3.5 px-4 text-left">Ghi chú</th>
+                                    <th className="py-3.5 px-4 text-left">
                                         <button onClick={() => {
                                             if (sortBy === 'dentist') setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
                                             else { setSortBy('dentist'); setSortDir('asc'); }
-                                        }} className="flex items-center gap-2 hover:text-purple-900 transition-colors">
+                                        }} className="flex items-center gap-1.5 hover:text-slate-800 transition-colors uppercase">
                                             Bác sĩ
                                             {sortBy === 'dentist' && (sortDir === 'asc' ? '▲' : '▼')}
                                         </button>
                                     </th>
-                                    <th className="px-6 py-4 text-left text-xs font-bold text-purple-700 uppercase tracking-wider">Dịch vụ</th>
-                                    <th className="px-6 py-4 text-left text-xs font-bold text-purple-700 uppercase tracking-wider">Hành động</th>
+                                    <th className="py-3.5 px-4 text-left">Dịch vụ</th>
+                                    <th className="py-3.5 px-4 text-right">Hành động</th>
                                 </tr>
                             </thead>
-                            <tbody className="bg-white divide-y divide-gray-100">
+                            <tbody className="divide-y divide-slate-100">
                                 {sortedAppointments.length === 0 ? (
-                                    <tr><td colSpan={6} className="text-center py-8 text-gray-500">
-                                        <div className="flex flex-col items-center gap-3">
-                                            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center">
-                                                <span className="text-3xl text-gray-400">📭</span>
-                                            </div>
-                                            <span className="text-lg font-medium">Không có lịch sử đặt hẹn</span>
-                                        </div>
-                                    </td></tr>
+                                    <tr><td colSpan={6} className="text-center py-10 text-sm text-slate-400">Không có lịch sử đặt hẹn.</td></tr>
                                 ) : sortedAppointments.map((record) => (
                                     <React.Fragment key={record.id}>
                                         <motion.tr
-                                            className="hover:bg-purple-50 transition-all duration-300 border-l-4 border-transparent hover:border-purple-400"
+                                            className="hover:bg-slate-50/80 transition-colors"
                                             variants={tableRowVariants}
-                                            whileHover={{ scale: 1.01, backgroundColor: "rgba(243, 232, 255, 0.5)" }}
                                         >
-                                            <td className="px-6 py-5 whitespace-nowrap text-sm text-gray-700">
-                                                <div className="font-medium">{new Date(record.scheduledTime).toLocaleString('vi-VN')}</div>
-                                                <div className="text-sm text-gray-500">{record.serviceName ?? record.service?.name ?? ''}</div>
-                                                <div className="text-sm text-gray-400">{record.branchName ?? ''}</div>
+                                            <td className="py-3.5 px-4 whitespace-nowrap">
+                                                <div className="font-medium text-slate-900 tabular-nums">{new Date(record.scheduledTime).toLocaleString('vi-VN')}</div>
+                                                <div className="text-xs text-slate-500">{record.branchName ?? ''}</div>
                                             </td>
-                                            <td className="px-6 py-5 whitespace-nowrap text-sm text-gray-700">
+                                            <td className="py-3.5 px-4 whitespace-nowrap">
                                                 {renderStatusBadge(record.status)}
                                             </td>
-                                            <td className="px-6 py-5 text-sm text-gray-700">
-                                                {/* Truncate long notes to avoid table overflow/scroll on hover */}
+                                            <td className="py-3.5 px-4 text-slate-600">
                                                 {(() => {
                                                     const fullNote = String(record.note ?? record.notes ?? '');
                                                     return (
                                                         <div className="max-w-[220px] truncate" title={fullNote}>
-                                                            {fullNote}
+                                                            {fullNote || '-'}
                                                         </div>
                                                     );
                                                 })()}
                                             </td>
-                                            <td className="px-6 py-5 whitespace-nowrap text-sm text-gray-700">
-                                                {/* Prefer explicit dentistName, then username, then local dentists cache */}
-                                                <span className="font-medium">{record.dentistName ?? record.dentistUsername ?? (dentists.find(d => d.id === record.dentistId)?.name) ?? ''}</span>
+                                            <td className="py-3.5 px-4 whitespace-nowrap font-medium text-slate-800">
+                                                {record.dentistName ?? record.dentistUsername ?? (dentists.find(d => d.id === record.dentistId)?.name) ?? '-'}
                                             </td>
-                                            <td className="px-6 py-5 whitespace-nowrap text-sm text-gray-700">
-                                                {/* Show service name prefer recorded serviceName, then nested service object, then local services cache */}
-                                                <span className="font-medium">{record.serviceName ?? record.service?.name ?? (services.find(s => s.id === record.serviceId)?.name) ?? ''}</span>
+                                            <td className="py-3.5 px-4 whitespace-nowrap text-slate-700">
+                                                {record.serviceName ?? record.service?.name ?? (services.find(s => s.id === record.serviceId)?.name) ?? '-'}
                                             </td>
-                                            <td className="px-6 py-5 whitespace-nowrap text-sm text-gray-700">
-                                                <div className="flex gap-3 items-center">
-                                                    {record.status === 'PENDING' ? (
-                                                        <motion.button 
-                                                            aria-label="Chỉnh sửa" 
-                                                            title="Chỉnh sửa" 
-                                                            onClick={() => openAppointmentEditor(record)} 
-                                                            whileHover={{ scale: 1.1 }}
-                                                            whileTap={{ scale: 0.95 }}
-                                                            className="p-2.5 bg-blue-50 rounded-xl hover:bg-blue-100 transition-all duration-200 border border-blue-200">
-                                                            <Edit2 className="text-blue-600" size={18} />
-                                                        </motion.button>
-                                                    ) : (
-                                                        <button aria-label="Chỉnh sửa" title="Chỉ có thể chỉnh sửa khi trạng thái PENDING" disabled className="p-2.5 bg-gray-50 rounded-xl cursor-not-allowed border border-gray-200 opacity-50">
-                                                            <Edit2 className="text-gray-400" size={18} />
-                                                        </button>
-                                                    )}
-
-                                                    {record.status === 'PENDING' ? (
-                                                        <motion.button 
-                                                            aria-label="Hủy" 
-                                                            title="Hủy" 
-                                                            onClick={() => cancelAppointment(record.id, record.status)} 
-                                                            whileHover={{ scale: 1.1 }}
-                                                            whileTap={{ scale: 0.95 }}
-                                                            className="p-2.5 bg-red-50 rounded-xl hover:bg-red-100 transition-all duration-200 border border-red-200">
-                                                            <Trash2 className="text-red-600" size={18} />
-                                                        </motion.button>
-                                                    ) : (
-                                                        <button aria-label="Hủy" title="Chỉ có thể hủy khi trạng thái PENDING" disabled className="p-2.5 bg-gray-50 rounded-xl cursor-not-allowed border border-gray-200 opacity-50">
-                                                            <Trash2 className="text-gray-400" size={18} />
-                                                        </button>
-                                                    )}
+                                            <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                                                <div className="flex gap-1 items-center justify-end">
+                                                    <button
+                                                        aria-label="Chỉnh sửa"
+                                                        title={record.status === 'PENDING' ? "Chỉnh sửa" : "Chỉ có thể chỉnh sửa khi trạng thái PENDING"}
+                                                        disabled={record.status !== 'PENDING'}
+                                                        onClick={() => openAppointmentEditor(record)}
+                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 disabled:opacity-35 disabled:pointer-events-none transition"
+                                                    >
+                                                        <Edit2 className="w-4 h-4" />
+                                                    </button>
+                                                    <button
+                                                        aria-label="Hủy"
+                                                        title={record.status === 'PENDING' ? "Hủy lịch hẹn" : "Chỉ có thể hủy khi trạng thái PENDING"}
+                                                        disabled={record.status !== 'PENDING'}
+                                                        onClick={() => cancelAppointment(record.id, record.status)}
+                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-35 disabled:pointer-events-none transition"
+                                                    >
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </button>
                                                 </div>
                                             </td>
                                         </motion.tr>
 
                                         {editingAppointmentId === record.id && appointmentEditData && (
-                                            <tr className="bg-gradient-to-r from-purple-50 to-pink-50">
-                                                <td className="px-6 py-6" colSpan={6}>
-                                                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                                            <tr className="bg-slate-50/90">
+                                                <td className="px-4 py-4" colSpan={6}>
+                                                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 items-end">
                                                         <div>
-                                                            <label className="text-sm font-medium text-gray-700 mb-2 block">Ngày & giờ</label>
+                                                            <label className="text-xs font-medium text-slate-600 mb-1 block">Ngày & giờ</label>
                                                             <input name="scheduledTime" type="datetime-local" value={appointmentEditData.scheduledTime || ''} onChange={handleAppointmentFieldChange}
-                                                                className="w-full border-2 border-purple-200 rounded-xl p-3 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all" />
+                                                                className="w-full border border-slate-200 bg-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
                                                         </div>
                                                         <div>
-                                                            <label className="text-sm font-medium text-gray-700 mb-2 block">Dịch vụ</label>
+                                                            <label className="text-xs font-medium text-slate-600 mb-1 block">Dịch vụ</label>
                                                             <select name="serviceId" value={appointmentEditData.serviceId ?? ''} onChange={handleAppointmentFieldChange}
-                                                                className="w-full border-2 border-purple-200 rounded-xl p-3 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all">
+                                                                className="w-full border border-slate-200 bg-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                                                                 <option value="">(Giữ nguyên)</option>
                                                                 {services.map(s => (
                                                                     <option key={s.id} value={s.id}>{s.name} - {s.price}</option>
@@ -643,39 +574,33 @@ const ProfilePage: React.FC = () => {
                                                             </select>
                                                         </div>
                                                         <div>
-                                                            <label className="text-sm font-medium text-gray-700 mb-2 block">Nha sĩ</label>
+                                                            <label className="text-xs font-medium text-slate-600 mb-1 block">Nha sĩ</label>
                                                             <input
                                                                 type="text"
-                                                                value={
-                                                                    (appointmentEditData?.dentistId != null && dentists.find(d => d.id === Number(appointmentEditData.dentistId))?.name) || record.dentistUsername || ''
-                                                                }
+                                                                value={(appointmentEditData?.dentistId != null && dentists.find(d => d.id === Number(appointmentEditData.dentistId))?.name) || record.dentistUsername || ''}
                                                                 disabled
-                                                                className="w-full border-2 border-gray-200 rounded-xl p-3 bg-gray-50 cursor-not-allowed"
+                                                                className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-500 cursor-not-allowed"
                                                             />
                                                         </div>
                                                         <div>
-                                                            <label className="text-sm font-medium text-gray-700 mb-2 block">Ghi chú</label>
+                                                            <label className="text-xs font-medium text-slate-600 mb-1 block">Ghi chú</label>
                                                             <input name="notes" type="text" value={appointmentEditData.notes || ''} onChange={handleAppointmentFieldChange}
-                                                                className="w-full border-2 border-purple-200 rounded-xl p-3 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all" />
+                                                                className="w-full border border-slate-200 bg-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20" />
                                                         </div>
                                                     </div>
-                                                    <div className="mt-6 flex gap-3 justify-end">
-                                                        <motion.button 
-                                                            onClick={() => saveAppointmentChanges(record.id)} 
-                                                            disabled={actionLoading} 
-                                                            whileHover={{ scale: 1.05 }}
-                                                            whileTap={{ scale: 0.95 }}
-                                                            className="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all disabled:opacity-50">
-                                                            {actionLoading ? 'Đang lưu...' : 'Lưu'}
-                                                        </motion.button>
-                                                        <motion.button 
-                                                            onClick={closeAppointmentEditor} 
-                                                            disabled={actionLoading} 
-                                                            whileHover={{ scale: 1.05 }}
-                                                            whileTap={{ scale: 0.95 }}
-                                                            className="px-6 py-3 bg-gray-200 text-gray-700 rounded-xl font-semibold hover:bg-gray-300 transition-all disabled:opacity-50">
+                                                    <div className="mt-3.5 flex gap-2 justify-end">
+                                                        <button
+                                                            onClick={closeAppointmentEditor}
+                                                            disabled={actionLoading}
+                                                            className="px-4 py-1.5 text-xs font-medium bg-white border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition disabled:opacity-50">
                                                             Hủy
-                                                        </motion.button>
+                                                        </button>
+                                                        <button
+                                                            onClick={() => saveAppointmentChanges(record.id)}
+                                                            disabled={actionLoading}
+                                                            className="px-4 py-1.5 text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm transition disabled:opacity-50">
+                                                            {actionLoading ? 'Đang lưu...' : 'Lưu thay đổi'}
+                                                        </button>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -685,8 +610,8 @@ const ProfilePage: React.FC = () => {
                             </tbody>
                         </table>
                     </div>
-                </motion.div>
-            </motion.div>
+                </div>
+            </div>
         </div>
     );
 };

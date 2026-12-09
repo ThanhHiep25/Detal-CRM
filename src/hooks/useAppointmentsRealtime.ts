@@ -6,6 +6,7 @@ import { AppointmentAPI } from '@/services/appointments';
 import SockJS from 'sockjs-client';
 import { Client, Message } from '@stomp/stompjs';
 import type { StompHeaders } from '@stomp/stompjs';
+import { DEMO_MODE } from '@/configs/demoConfig';
 
 export function useAppointmentsRealtime(options?: { dentistId?: number | null; date?: string; wsEndpoint?: string; token?: string }) {
   const { dentistId = null, date = null, wsEndpoint, token } = options || {};
@@ -110,6 +111,7 @@ export function useAppointmentsRealtime(options?: { dentistId?: number | null; d
 
   // realtime subscription
   useEffect(() => {
+    if (DEMO_MODE) return;
     let active = true;
 
     try {
@@ -262,6 +264,7 @@ export function useAppointmentsRealtime(options?: { dentistId?: number | null; d
   }, [dentistId, token, wsEndpoint]);
 
   const refreshAppointment = async (id: number) => {
+    if (DEMO_MODE) return;
     try {
       const res = await fetch(`/api/appointments/${id}/notify-test`);
       if (!res.ok) return;

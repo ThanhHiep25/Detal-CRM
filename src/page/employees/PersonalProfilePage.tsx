@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { UserPlus } from 'lucide-react';
 import {
   Button,
   Checkbox,
@@ -17,7 +18,7 @@ import {
   Box,
 } from '@mui/material';
 import { grey } from '@mui/material/colors';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 import { UserAPI, type UserListItem } from '../../services/user';
 import { DepartmentAPI, type Department } from '../../services/departments';
 import { BranchAPI, type Branch } from '../../services/branches';
@@ -31,15 +32,18 @@ const GuideIcon = () => (
     </svg>
 );
 
-// Style chung cho các ô input để giống với thiết kế
+// Style hiện đại cho các ô input
 const inputStyles = {
   '& .MuiFilledInput-root': {
-    backgroundColor: grey[100],
-    borderRadius: '8px',
-    '&:hover': { backgroundColor: grey[200] },
-    '&.Mui-focused': { backgroundColor: 'white' },
+    border: '1px solid #e2e8f0',
+    borderRadius: '10px',
+    backgroundColor: '#f8fafc',
+    transition: 'background-color 0.2s, border-color 0.2s, box-shadow 0.2s',
+    '&:hover': { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' },
+    '&.Mui-focused': { backgroundColor: '#ffffff', borderColor: '#3b82f6', boxShadow: '0 0 0 3px rgba(59, 130, 246, 0.12)' },
     '&::before, &::after': { display: 'none' },
   },
+  '& .MuiInputLabel-root': { color: '#64748b', '&.Mui-focused': { color: '#2563eb' } },
 };
 
 export function PersonalProfilePage() {
@@ -238,24 +242,29 @@ export function PersonalProfilePage() {
   };
 
   return (
-    <div className="bg-white rounded-xl min-h-screen p-8">
-      <Paper elevation={0} className="max-w-6xl mx-auto p-6 rounded-lg ">
-        <ToastContainer />
-        {/* Phần tiêu đề */}
-        <div className="flex justify-between items-start mb-6">
-          <div>
-            <Typography variant="h5" component="h1" className="font-bold text-gray-800">Hồ sơ cá nhân</Typography>
-            <Typography variant="body2" className="text-gray-500">Thông tin nhân viên - Khi thay đổi giá trị cần đăng nhập lại để áp dụng</Typography>
+    <div className="w-full space-y-5">
+      {/* Header */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+            <UserPlus className="w-5 h-5" />
           </div>
-          <Button variant="outlined" sx={{ textTransform: 'none' }}>Thông tin chung</Button>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Hồ sơ nhân viên</h1>
+            <p className="text-slate-500 text-sm mt-0.5">Thêm mới hoặc cập nhật thông tin nhân viên — đăng nhập lại nếu thay đổi quyền</p>
+          </div>
         </div>
+        <Button variant="outlined" sx={{ textTransform: 'none', borderRadius: '10px', borderColor: '#e2e8f0', color: '#334155' }}>Thông tin chung</Button>
+      </div>
+
+      <Paper elevation={0} sx={{ p: { xs: 2, sm: 3 }, border: '1px solid #e2e8f0', borderRadius: '16px', backgroundColor: '#fff' }}>
 
         {/* Nội dung chính (Layout bằng Tailwind) */}
-        <div className="flex flex-col md:flex-row gap-8">
+        <div className="flex flex-col md:flex-row gap-6">
           
           {/* Cột trái */}
-          <div className="w-full md:w-1/4 flex flex-col items-center">
-            <img src='/doctor.png' className="w-40 h-40 object-cover shadow rounded-xl mb-4"/>
+          <div className="w-full md:w-56 flex-shrink-0 flex flex-col items-center">
+            <img src='/doctor.png' className="w-36 h-36 object-cover shadow-sm border border-slate-200 rounded-2xl mb-3"/>
             <a href="#" className="flex items-center text-sm text-blue-600 hover:underline">
               <GuideIcon />
               Hướng dẫn
@@ -263,7 +272,7 @@ export function PersonalProfilePage() {
           </div>
 
           {/* Cột phải - Form (Components của MUI) */}
-          <div className="w-full md:w-3/4">
+          <div className="flex-1 min-w-0">
             <Grid container spacing={2}>
               {/* Giới tính */}
               <Grid item xs={12}>
@@ -426,7 +435,7 @@ export function PersonalProfilePage() {
                       )}
                     </Select>
 
-                    <Button size="small" variant="outlined" onClick={handleAddBranch} sx={{ height: 40 }}>Thêm chi nhánh</Button>
+                    <Button size="small" variant="outlined" onClick={handleAddBranch} sx={{ height: 40, textTransform: 'none', borderRadius: '10px', borderColor: '#e2e8f0', color: '#334155', flexShrink: 0 }}>Thêm chi nhánh</Button>
                   </Box>
                 </FormControl>
               </Grid>
@@ -435,9 +444,9 @@ export function PersonalProfilePage() {
         </div>
         
         {/* Nút bấm */}
-        <div className="flex justify-end gap-3 mt-8 pt-4 border-t border-gray-200">
-          <Button onClick={handleReset} variant="outlined" sx={{ textTransform: 'none', borderRadius: '8px' }}>Reset</Button>
-          <Button variant="contained" disableElevation sx={{ textTransform: 'none', borderRadius: '8px' }} onClick={handleSave} disabled={submitting}>Lưu</Button>
+        <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-slate-100">
+          <Button onClick={handleReset} variant="outlined" sx={{ textTransform: 'none', borderRadius: '10px', borderColor: '#e2e8f0', color: '#475569' }}>Đặt lại</Button>
+          <Button variant="contained" disableElevation sx={{ textTransform: 'none', borderRadius: '10px', backgroundColor: '#0f172a', '&:hover': { backgroundColor: '#1e293b' }, px: 3, fontWeight: 600 }} onClick={handleSave} disabled={submitting}>Lưu hồ sơ</Button>
         </div>
       </Paper>
     </div>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { CalendarRange, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 import { DentistAPI } from '@/services/dentist';
 import { DentistAssignmentsAPI, DentistAssignment } from '@/services/dentistAssignments';
 import { BranchAPI, Branch } from '@/services/branches';
@@ -92,6 +93,7 @@ const DentalStaffAssignment: React.FC = () => {
   }, [selectedDate]);
   const [filterStaff, setFilterStaff] = useState<string>('');
   const [filterService, setFilterService] = useState<string>('');
+  const [filterBranch, setFilterBranch] = useState<string>('');
   const [editing, setEditing] = useState<Assignment | null>(null);
   const [viewing, setViewing] = useState<Assignment | null>(null);
   // sync editing.date -> editingDateObj when modal opens/changes
@@ -726,7 +728,8 @@ const DentalStaffAssignment: React.FC = () => {
     const matchDate = selectedDate ? a.date === selectedDate : true;
     const matchStaff = filterStaff ? a.staffId === Number(filterStaff) : true;
     const matchService = filterService ? a.serviceId === Number(filterService) : true;
-    return matchDate && matchStaff && matchService;
+    const matchBranch = filterBranch ? a.branchId === Number(filterBranch) : true;
+    return matchDate && matchStaff && matchService && matchBranch;
   });
 
 
@@ -742,14 +745,17 @@ const DentalStaffAssignment: React.FC = () => {
 
 
   return (
-    <div className="bg-slate-50 rounded-2xl min-h-screen md:p-6 pb-16">
-      <ToastContainer />
-      <div className="max-w-8xl mx-auto space-y-4">
-        <div className="bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-500 text-white rounded-2xl p-5 shadow-lg flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div>
-            <p className="uppercase text-xs tracking-[0.2em] opacity-80">Lịch phân công</p>
-            <h1 className="text-2xl font-semibold">Bảng phân công nhân viên nha khoa</h1>
-            <p className="text-sm opacity-85">Theo dõi lịch, chi nhánh và dịch vụ của bác sĩ.</p>
+    <div className="w-full space-y-5">
+      <div className="w-full space-y-4">
+        <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+              <CalendarRange className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Bảng phân công nhân viên nha khoa</h1>
+              <p className="text-slate-500 text-sm mt-0.5">Theo dõi lịch trực, chi nhánh và dịch vụ phụ trách của bác sĩ</p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -763,20 +769,27 @@ const DentalStaffAssignment: React.FC = () => {
                   setScheduleEditor({});
                 }
               }}
-              className="px-4 py-2 bg-white text-indigo-700 rounded-xl shadow"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium shadow-sm transition-colors"
             >
-              + Thêm phân công
+              <Plus className="w-4 h-4" />
+              Thêm phân công
             </button>
           </div>
         </div>
 
         {/* Bộ lọc */}
-        <Paper className="p-4 rounded-2xl shadow-sm border border-slate-100 bg-white">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-end">
             <div>
-              <label className="text-xs font-semibold text-slate-500">Ngày</label>
-              <button type="button" onClick={(e) => setPickerAnchor(e.currentTarget as HTMLElement)} className="border p-2 rounded-lg bg-white w-full text-left mt-1">
-                <span className="font-medium text-slate-800">{selectedDate || 'Chọn ngày'}</span>
+              <label className="block text-xs font-medium text-slate-500 mb-1">Ngày trực</label>
+              <button
+                type="button"
+                onClick={(e) => setPickerAnchor(e.currentTarget as HTMLElement)}
+                className="border border-slate-200 bg-slate-50/70 hover:bg-white px-3.5 py-2 rounded-xl w-full text-left text-sm transition focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                <span className={selectedDate ? "font-medium text-slate-800 tabular-nums" : "text-slate-400"}>
+                  {selectedDate || 'Chọn ngày'}
+                </span>
               </button>
               <Popover
                 open={Boolean(pickerAnchor)}
@@ -804,100 +817,144 @@ const DentalStaffAssignment: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-500">Nhân viên</label>
-              <select value={filterStaff} onChange={(e) => setFilterStaff(e.target.value)} className="border p-2 rounded-lg w-full mt-1 focus:ring-2 focus:ring-indigo-200 focus:outline-none">
+              <label className="block text-xs font-medium text-slate-500 mb-1">Nhân viên</label>
+              <select
+                value={filterStaff}
+                onChange={(e) => setFilterStaff(e.target.value)}
+                className="border border-slate-200 bg-slate-50/70 px-3.5 py-2 rounded-xl w-full text-sm text-slate-700 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 focus:outline-none transition"
+              >
                 <option value="">Tất cả nhân viên</option>
                 {staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-500">Dịch vụ</label>
-              <select value={filterService} onChange={(e) => setFilterService(e.target.value)} className="border p-2 rounded-lg w-full mt-1 focus:ring-2 focus:ring-indigo-200 focus:outline-none">
+              <label className="block text-xs font-medium text-slate-500 mb-1">Dịch vụ</label>
+              <select
+                value={filterService}
+                onChange={(e) => setFilterService(e.target.value)}
+                className="border border-slate-200 bg-slate-50/70 px-3.5 py-2 rounded-xl w-full text-sm text-slate-700 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 focus:outline-none transition"
+              >
                 <option value="">Tất cả dịch vụ</option>
                 {servicesLoading ? <option disabled>Đang tải...</option> : services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
 
-            <div className="flex items-end justify-end text-sm text-slate-500">
-              Hiển thị {filteredAssignments.length} / {assignments.length} phân công
+            <div>
+              <label className="block text-xs font-medium text-slate-500 mb-1">Chi nhánh</label>
+              <select
+                value={filterBranch}
+                onChange={(e) => setFilterBranch(e.target.value)}
+                className="border border-slate-200 bg-slate-50/70 px-3.5 py-2 rounded-xl w-full text-sm text-slate-700 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 focus:outline-none transition"
+              >
+                <option value="">Tất cả chi nhánh</option>
+                {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </div>
+
+            <div className="flex items-center justify-between lg:justify-end gap-3 h-[38px]">
+              {(selectedDate || filterStaff || filterService || filterBranch) && (
+                <button
+                  type="button"
+                  onClick={() => { setSelectedDate(''); setSelectedDateObj(null); setFilterStaff(''); setFilterService(''); setFilterBranch(''); }}
+                  className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
+                >
+                  Đặt lại
+                </button>
+              )}
+              <span className="text-xs font-medium text-slate-500">
+                Hiển thị <span className="text-slate-700 font-semibold tabular-nums">{filteredAssignments.length}</span> / <span className="tabular-nums">{assignments.length}</span> phân công
+              </span>
             </div>
           </div>
-        </Paper>
+        </div>
 
         {/* Bảng phân công */}
-        <div className="overflow-x-auto bg-white rounded-2xl shadow-sm border border-slate-100">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="bg-slate-100 text-slate-700">
-                <th className="p-3 text-left">Ngày</th>
-                <th className="p-3 text-left">Nhân viên</th>
-                <th className="p-3 text-left">Chuyên môn</th>
-                <th className="p-3 text-left">Chi nhánh</th>
-                <th className="p-3 text-left">Dịch vụ</th>
-                <th className="p-3 text-left">Thời lượng</th>
-                <th className="p-3 text-center">Hành động</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredAssignments.map(a => {
-                const staffInfo = staff.find(s => s.id === a.staffId);
-                const serviceInfo = services.find(s => s.id === a.serviceId);
-                const branchInfo = branches.find(b => b.id === a.branchId);
-                return (
-                  <tr key={a.id} className="border-t hover:bg-slate-50">
-                    <td className="p-3 align-top">
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => { setSchedulePopoverAnchor(e.currentTarget as HTMLElement); setSchedulePopoverAssignment(a); }}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setSchedulePopoverAnchor(e.currentTarget as HTMLElement); setSchedulePopoverAssignment(a); } }}
-                        className="cursor-pointer"
-                        aria-label="Xem chi tiết lịch"
-                      >
-                        {summarizeScheduleCompact(a.scheduleJson, a.weekStart ?? a.date)}
-                      </div>
-                    </td>
-                    <td className="p-3">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center bg-indigo-100 text-indigo-700 font-semibold`}>{getInitials(staffInfo?.name)}</div>
-                        <div>
-                          <div className="font-medium">{staffInfo?.name ?? '-'}</div>
-                          <div className="text-xs text-gray-500">{staffInfo?.specialty ?? ''}</div>
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm border-collapse">
+              <thead className="bg-slate-50/90 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200/80">
+                <tr>
+                  <th className="py-3.5 px-4 text-left">Lịch trực</th>
+                  <th className="py-3.5 px-4 text-left">Nhân viên</th>
+                  <th className="py-3.5 px-4 text-left">Chuyên môn</th>
+                  <th className="py-3.5 px-4 text-left">Chi nhánh</th>
+                  <th className="py-3.5 px-4 text-left">Dịch vụ</th>
+                  <th className="py-3.5 px-4 text-left">Thời lượng</th>
+                  <th className="py-3.5 px-4 text-right">Hành động</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredAssignments.map(a => {
+                  const staffInfo = staff.find(s => s.id === a.staffId);
+                  const serviceInfo = services.find(s => s.id === a.serviceId);
+                  const branchInfo = branches.find(b => b.id === a.branchId);
+                  return (
+                    <tr key={a.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3.5 px-4 align-top">
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => { setSchedulePopoverAnchor(e.currentTarget as HTMLElement); setSchedulePopoverAssignment(a); }}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setSchedulePopoverAnchor(e.currentTarget as HTMLElement); setSchedulePopoverAssignment(a); } }}
+                          className="cursor-pointer hover:text-blue-600 transition-colors"
+                          aria-label="Xem chi tiết lịch"
+                        >
+                          {summarizeScheduleCompact(a.scheduleJson, a.weekStart ?? a.date)}
                         </div>
-                      </div>
-                    </td>
-                    <td className="p-3">{staffInfo?.specialty}</td>
-                    <td className="p-3"><span className="inline-block px-2 py-1 bg-gray-100 rounded text-sm">{branchInfo?.name ?? (a.branchId ? String(a.branchId) : '-')}</span></td>
-                    <td className="p-3">
-                      <div className="font-medium">{serviceInfo?.name ?? '-'}</div>
-                      <div className="mt-1">
-                        {serviceInfo ? <span className="text-xs text-blue-700 bg-blue-50 inline-block px-2 py-0.5 rounded">{serviceInfo.durationMinutes} phút</span> : (servicesLoading ? 'Đang tải...' : '-')}
-                      </div>
-                    </td>
-                    <td className="p-3">{serviceInfo ? `${serviceInfo.durationMinutes} phút` : (servicesLoading ? 'Đang tải...' : '-')}</td>
-                    <td className="p-3 flex gap-1 items-center justify-center">
-                      <Tooltip title="Xem" placement="top">
-                        <IconButton size="small" onClick={() => setViewing(a)}>
-                          <VisibilityIcon fontSize="small" color="action" />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Sửa" placement="top">
-                        <IconButton size="small" onClick={() => beginEdit(a)}>
-                          <EditIcon fontSize="small" color="primary" />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Xóa" placement="top">
-                        <IconButton size="small" onClick={() => { setConfirmDeleteId(a.id); setConfirmOpen(true); }}>
-                          <DeleteIcon fontSize="small" color="error" />
-                        </IconButton>
-                      </Tooltip>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-full flex items-center justify-center bg-blue-50 border border-blue-100 text-blue-600 text-xs font-semibold flex-shrink-0">
+                            {getInitials(staffInfo?.name)}
+                          </div>
+                          <div>
+                            <div className="font-medium text-slate-900">{staffInfo?.name ?? '-'}</div>
+                            <div className="text-xs text-slate-500">{staffInfo?.specialty ?? ''}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-600">{staffInfo?.specialty || '-'}</td>
+                      <td className="py-3.5 px-4">
+                        <span className="inline-flex items-center px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-full text-xs font-medium">
+                          {branchInfo?.name ?? (a.branchId ? String(a.branchId) : '-')}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="font-medium text-slate-800">{serviceInfo?.name ?? '-'}</div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        {serviceInfo ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100 tabular-nums">
+                            {serviceInfo.durationMinutes} phút
+                          </span>
+                        ) : (servicesLoading ? <span className="text-xs text-slate-400">Đang tải...</span> : '-')}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex gap-1 items-center justify-end">
+                          <Tooltip title="Xem" placement="top">
+                            <IconButton size="small" onClick={() => setViewing(a)}>
+                              <VisibilityIcon fontSize="small" className="text-slate-400 hover:text-slate-700" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Sửa" placement="top">
+                            <IconButton size="small" onClick={() => beginEdit(a)}>
+                              <EditIcon fontSize="small" className="text-slate-400 hover:text-blue-600" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Xóa" placement="top">
+                            <IconButton size="small" onClick={() => { setConfirmDeleteId(a.id); setConfirmOpen(true); }}>
+                              <DeleteIcon fontSize="small" className="text-slate-400 hover:text-rose-600" />
+                            </IconButton>
+                          </Tooltip>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         {/* Delete confirmation dialog */}
@@ -941,74 +998,92 @@ const DentalStaffAssignment: React.FC = () => {
       {/* Modal thêm/sửa phân công */}
       <AnimatePresence>
         {editing && (
-          <motion.div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <motion.div className="bg-white p-6 rounded-xl shadow-xl w-[900px] max-w-[95vw] max-h-[90vh] overflow-auto" initial={{ scale: 0.8 }} animate={{ scale: 1 }} exit={{ scale: 0.8 }}>
-              <h2 className="text-xl font-bold mb-4">{editing.id ? 'Chỉnh sửa' : 'Thêm'} phân công</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Left: form controls + schedule editor (compact) */}
-                <div className="space-y-3">
+          <motion.div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 w-full max-w-4xl max-h-[90vh] overflow-y-auto" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }}>
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur z-10">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 bg-blue-50 text-blue-600 rounded-xl border border-blue-100">
+                    <CalendarRange className="w-4 h-4" />
+                  </div>
                   <div>
-                    <label className="text-sm font-medium">Nhân viên</label>
-                    <select value={editing.staffId} onChange={(e) => setEditing({ ...editing, staffId: Number(e.target.value) })} className="border p-2 rounded w-full mt-1">
+                    <h2 className="text-base font-semibold text-slate-900">{editing.id ? 'Chỉnh sửa phân công' : 'Thêm phân công mới'}</h2>
+                    <p className="text-xs text-slate-500">Chọn nhân viên, dịch vụ, chi nhánh và khung giờ làm việc</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => { setEditing(null); setScheduleEditor({}); }}
+                  className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition text-lg leading-none"
+                  aria-label="Đóng"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* Left: form controls + schedule editor (compact) */}
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Nhân viên</label>
+                    <select value={editing.staffId} onChange={(e) => setEditing({ ...editing, staffId: Number(e.target.value) })} className="border border-slate-200 bg-slate-50/70 px-3.5 py-2 rounded-xl w-full text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition">
                       <option value={0}>Chọn nhân viên</option>
                       {staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="text-sm font-medium">Dịch vụ</label>
-                    <select value={editing.serviceId} onChange={(e) => setEditing({ ...editing, serviceId: Number(e.target.value) })} className="border p-2 rounded w-full mt-1">
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Dịch vụ</label>
+                    <select value={editing.serviceId} onChange={(e) => setEditing({ ...editing, serviceId: Number(e.target.value) })} className="border border-slate-200 bg-slate-50/70 px-3.5 py-2 rounded-xl w-full text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition">
                       <option value={0}>Chọn dịch vụ</option>
                       {servicesLoading ? <option value={0} disabled>Đang tải...</option> : services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="text-sm font-medium">Chi nhánh</label>
-                    <select value={editing.branchId ?? 0} onChange={(e) => setEditing({ ...editing, branchId: Number(e.target.value) })} className="border p-2 rounded w-full mt-1">
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Chi nhánh</label>
+                    <select value={editing.branchId ?? 0} onChange={(e) => setEditing({ ...editing, branchId: Number(e.target.value) })} className="border border-slate-200 bg-slate-50/70 px-3.5 py-2 rounded-xl w-full text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition">
                       <option value={0}>Không chọn chi nhánh</option>
                       {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                     </select>
                   </div>
 
                   {/* Inline compact schedule editor (left column) */}
-                  <div className="border p-3 rounded mt-2">
-                    <div className="text-sm font-medium mb-2">Lịch làm việc (nhanh)</div>
-                    <div className="flex flex-wrap gap-2 mb-2">
+                  <div className="border border-slate-200/80 bg-slate-50/50 p-3.5 rounded-xl mt-2">
+                    <div className="text-xs font-semibold text-slate-700 mb-2.5">Lịch làm việc (chọn ngày trong tuần)</div>
+                    <div className="flex flex-wrap gap-1.5 mb-3">
                       {WEEKDAYS.map(day => (
                         <button key={day} type="button" onClick={() => {
                           setScheduleEditor(prev => ({ ...prev, [day]: prev[day] ? prev[day] : [{ start: '08:00', end: '17:00' }] }));
-                        }} className={`px-2 py-1 rounded text-sm ${scheduleEditor[day] ? 'bg-blue-100 text-blue-800' : 'bg-gray-100'}`}>{VN_WEEKDAY[day] ?? day.slice(0, 3)}</button>
+                        }} className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${scheduleEditor[day] ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`}>{VN_WEEKDAY[day] ?? day.slice(0, 3)}</button>
                       ))}
                     </div>
                     {WEEKDAYS.map(day => (
                       scheduleEditor[day] ? (
-                        <div key={day} className="mb-2">
-                          <div className="font-semibold mb-1 text-sm">{VN_WEEKDAY[day] ?? day}</div>
+                        <div key={day} className="mb-2.5 p-2.5 bg-white border border-slate-200/80 rounded-xl">
+                          <div className="font-semibold mb-1.5 text-xs text-slate-700">{VN_WEEKDAY[day] ?? day}</div>
                           {(scheduleEditor[day] || []).map((sh, idx) => (
-                            <div key={idx} className="flex gap-2 items-center mb-1">
+                            <div key={idx} className="flex gap-2 items-center mb-1.5">
                               <input type="time" value={sh.start} onChange={(e) => {
                                 const v = e.target.value;
                                 setScheduleEditor(prev => ({ ...prev, [day]: prev[day].map((s, i) => i === idx ? { ...s, start: v } : s) }));
-                              }} className="border p-1 rounded" />
-                              <span>-</span>
+                              }} className="border border-slate-200 px-2 py-1 rounded-lg text-xs" />
+                              <span className="text-slate-400 text-xs">-</span>
                               <input type="time" value={sh.end} onChange={(e) => {
                                 const v = e.target.value;
                                 setScheduleEditor(prev => ({ ...prev, [day]: prev[day].map((s, i) => i === idx ? { ...s, end: v } : s) }));
-                              }} className="border p-1 rounded" />
-                              <button type="button" onClick={() => setScheduleEditor(prev => ({ ...prev, [day]: prev[day].filter((_, i) => i !== idx) }))} className="text-red-500">×</button>
+                              }} className="border border-slate-200 px-2 py-1 rounded-lg text-xs" />
+                              <button type="button" onClick={() => setScheduleEditor(prev => ({ ...prev, [day]: prev[day].filter((_, i) => i !== idx) }))} className="text-slate-400 hover:text-rose-500 text-sm px-1">×</button>
                             </div>
                           ))}
-                          <button type="button" onClick={() => setScheduleEditor(prev => ({ ...prev, [day]: [...(prev[day] || []), { start: '08:00', end: '17:00' }] }))} className="px-2 py-1 bg-gray-200 rounded text-sm">Thêm ca</button>
+                          <button type="button" onClick={() => setScheduleEditor(prev => ({ ...prev, [day]: [...(prev[day] || []), { start: '08:00', end: '17:00' }] }))} className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200/70 text-slate-700 rounded-lg text-xs font-medium transition">+ Thêm ca</button>
                         </div>
                       ) : null
                     ))}
-                    {scheduleErrors && <div className="text-red-500 text-sm mt-2">{scheduleErrors}</div>}
+                    {scheduleErrors && <div className="text-rose-500 text-xs mt-2">{scheduleErrors}</div>}
                   </div>
                 </div>
 
                 {/* Right: date picker and quick actions */}
-                <div className="space-y-3">
-                  <div className="border p-3 rounded">
-                    <div className="text-sm font-medium mb-2">Chọn ngày</div>
+                <div className="space-y-3.5">
+                  <div className="border border-slate-200/80 p-3.5 rounded-xl bg-white">
+                    <div className="text-xs font-semibold text-slate-700 mb-2">Chọn ngày bắt đầu tuần</div>
                     <StaticDatePicker
                       displayStaticWrapperAs="desktop"
                       orientation="portrait"
@@ -1026,29 +1101,28 @@ const DentalStaffAssignment: React.FC = () => {
                     />
                   </div>
 
-                  <div className="border p-3 rounded">
-                    <div className="text-sm font-medium mb-2">Ngày đã chọn</div>
-                    <div className="mb-3">{editing?.date || 'Chưa chọn'}</div>
-                    <button type="button" className="px-3 py-2 bg-blue-600 text-white rounded" onClick={() => {
-                      // Apply a default shift for the selected date's weekday
+                  <div className="border border-slate-200/80 bg-slate-50/70 p-3.5 rounded-xl flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs text-slate-500">Ngày đã chọn</div>
+                      <div className="text-sm font-semibold text-slate-800 tabular-nums">{editing?.date || 'Chưa chọn'}</div>
+                    </div>
+                    <button type="button" className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 text-xs font-medium rounded-xl transition" onClick={() => {
                       if (!editing?.date) { toast.info('Vui lòng chọn ngày trước'); return; }
                       const wd = weekdayFromDate(editing.date);
                       setScheduleEditor(prev => ({ ...prev, [wd]: [{ start: '08:00', end: '17:00' }] }));
                       toast.success('Đã áp dụng ca mặc định cho ngày đã chọn');
                     }}>Áp dụng ca mặc định</button>
                   </div>
-
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 mt-4">
-                <button onClick={() => { setEditing(null); setScheduleEditor({}); }} className="px-4 py-2 bg-gray-200 rounded">Hủy</button>
+              <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex justify-end gap-2.5 rounded-b-2xl">
+                <button onClick={() => { setEditing(null); setScheduleEditor({}); }} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition">Hủy</button>
                 <button onClick={() => {
-                  // validate schedule: ensure for each day start < end and no overlaps
                   const invalid = validateSchedule(scheduleEditor);
                   if (invalid) { setScheduleErrors(invalid); return; }
                   if (editing && editing.id) updateAssignment(editing.id); else addAssignment();
-                }} className="px-4 py-2 bg-indigo-500 text-white rounded">Lưu</button>
+                }} className="px-4 py-2 text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm transition">Lưu phân công</button>
               </div>
             </motion.div>
           </motion.div>
@@ -1058,54 +1132,71 @@ const DentalStaffAssignment: React.FC = () => {
       {/* Modal xem chi tiết (read-only) */}
       <AnimatePresence>
         {viewing && (
-          <motion.div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <motion.div className="bg-white p-6 rounded-xl shadow-xl max-w-4xl max-h-[80vh] overflow-auto" initial={{ scale: 0.8 }} animate={{ scale: 1 }} exit={{ scale: 0.8 }}>
-              <div className="flex items-start justify-between gap-4 mb-3">
+          <motion.div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 w-full max-w-3xl max-h-[88vh] overflow-y-auto" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }}>
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 sticky top-0 bg-white/95 backdrop-blur z-10">
                 <div className="flex items-center gap-3">
-                  <Avatar sx={{ bgcolor: '#e0e7ff', color: '#3730a3' }}>{getInitials(staff.find(s => s.id === viewing.staffId)?.name)}</Avatar>
+                  <Avatar sx={{ bgcolor: '#eff6ff', color: '#2563eb', fontWeight: 600 }}>{getInitials(staff.find(s => s.id === viewing.staffId)?.name)}</Avatar>
                   <div>
-                    <div className="text-lg font-semibold">{staff.find(s => s.id === viewing.staffId)?.name ?? '-'}</div>
-                    <div className="text-xs text-gray-500">{staff.find(s => s.id === viewing.staffId)?.specialty ?? ''}</div>
+                    <div className="text-base font-semibold text-slate-900">{staff.find(s => s.id === viewing.staffId)?.name ?? '-'}</div>
+                    <div className="text-xs text-slate-500">{staff.find(s => s.id === viewing.staffId)?.specialty ?? ''}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <IconButton size="small" onClick={() => { if (viewing) { beginEdit(viewing); setViewing(null); } }} aria-label="Sửa phân công">
-                    <EditIcon fontSize="small" />
-                  </IconButton>
-                  <Button onClick={() => setViewing(null)} size="small" variant="outlined">Đóng</Button>
+                  <button
+                    onClick={() => { if (viewing) { beginEdit(viewing); setViewing(null); } }}
+                    className="px-3 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-100 rounded-xl transition flex items-center gap-1"
+                  >
+                    <EditIcon sx={{ fontSize: 15 }} /> Sửa
+                  </button>
+                  <button
+                    onClick={() => setViewing(null)}
+                    className="px-3 py-1.5 text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition"
+                  >
+                    Đóng
+                  </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className=" md:space-y-10 space-y-4 ">
-                  <div className="flex items-center gap-2">
-                    <Chip label={services.find(s => s.id === viewing.serviceId)?.name ?? '-'} size="small" />
-                    {services.find(s => s.id === viewing.serviceId) ? <span className="text-sm text-blue-700 bg-blue-50 inline-block px-2 py-0.5 rounded">{services.find(s => s.id === viewing.serviceId)!.durationMinutes} phút</span> : null}
+              <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-2.5">
+                    <div className="text-xs font-medium text-slate-500">Dịch vụ phụ trách</div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-800">
+                        {services.find(s => s.id === viewing.serviceId)?.name ?? '-'}
+                      </span>
+                      {services.find(s => s.id === viewing.serviceId) ? (
+                        <span className="text-xs font-medium text-blue-700 bg-blue-50 border border-blue-100 inline-block px-2.5 py-1 rounded-lg tabular-nums">
+                          {services.find(s => s.id === viewing.serviceId)!.durationMinutes} phút
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-700">
-                    <CalendarTodayIcon fontSize="small" />
-                    <div>{viewing.weekStart ? new Date(viewing.weekStart).toLocaleDateString('vi-VN') : (viewing.date ? new Date(viewing.date).toLocaleDateString('vi-VN') : 'Chưa chọn ngày')}</div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-1.5">
+                    <div className="text-xs font-medium text-slate-500">Ngày áp dụng</div>
+                    <div className="flex items-center gap-2 text-sm font-medium text-slate-800 tabular-nums">
+                      <CalendarTodayIcon sx={{ fontSize: 16 }} className="text-slate-400" />
+                      <div>{viewing.weekStart ? new Date(viewing.weekStart).toLocaleDateString('vi-VN') : (viewing.date ? new Date(viewing.date).toLocaleDateString('vi-VN') : 'Chưa chọn ngày')}</div>
+                    </div>
                   </div>
-                  <div className="mt-2">
-                    <div className="text-sm font-medium">Chi nhánh</div>
-                    <div className="mt-1 text-sm">{branches.find(b => b.id === viewing.branchId)?.name ?? (viewing.branchId ? String(viewing.branchId) : 'Không chọn chi nhánh')}</div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-1.5">
+                    <div className="text-xs font-medium text-slate-500">Chi nhánh</div>
+                    <div className="text-sm font-medium text-slate-800">{branches.find(b => b.id === viewing.branchId)?.name ?? (viewing.branchId ? String(viewing.branchId) : 'Không chọn chi nhánh')}</div>
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-sm font-medium mb-2">Lịch làm việc</div>
-                  <div className="border rounded p-3 max-h-[40vh] overflow-auto bg-gray-50
-                        overflow-x-hidden
-                        scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 scrollbar-thumb-rounded-full scrollbar-track-rounded-full
-                        hover:scrollbar-thumb-gray-400
-                        hover:scrollbar-track-gray-200
-                        ">
-                    <div className="mb-2 text-xs text-gray-500 flex items-center justify-end gap-2">
-                      <button type="button" onClick={() => copyScheduleToClipboard(viewing.scheduleJson)} className="text-xs text-gray-600 flex items-center gap-1 px-2 py-1 rounded hover:bg-gray-100"><ContentCopyIcon fontSize="small" /> Sao chép JSON</button>
-                      <button type="button" onClick={() => copyScheduleImage(viewing.scheduleJson)} className="text-xs text-gray-600 flex items-center gap-1 px-2 py-1 rounded hover:bg-gray-100">🖼️ Sao chép ảnh</button>
-                      <button type="button" onClick={() => downloadScheduleImage(viewing.scheduleJson, `lich-${((viewing?.weekStart ?? viewing?.date) || (new Date()).toISOString().slice(0, 10))}.png`)} className="text-xs text-gray-600 flex items-center gap-1 px-2 py-1 rounded hover:bg-gray-100"><DownloadIcon fontSize="small" /> Tải ảnh</button>
+                  <div className="text-xs font-semibold text-slate-700 mb-2">Chi tiết lịch làm việc</div>
+                  <div className="border border-slate-200/80 rounded-xl p-3.5 max-h-[42vh] overflow-auto bg-slate-50/60 overflow-x-hidden">
+                    <div className="mb-2.5 pb-2 border-b border-slate-200/70 text-xs text-slate-500 flex items-center justify-end gap-1.5">
+                      <button type="button" onClick={() => copyScheduleToClipboard(viewing.scheduleJson)} className="text-xs text-slate-600 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white transition"><ContentCopyIcon sx={{ fontSize: 14 }} /> Sao chép JSON</button>
+                      <button type="button" onClick={() => copyScheduleImage(viewing.scheduleJson)} className="text-xs text-slate-600 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white transition">🖼️ Sao chép ảnh</button>
+                      <button type="button" onClick={() => downloadScheduleImage(viewing.scheduleJson, `lich-${((viewing?.weekStart ?? viewing?.date) || (new Date()).toISOString().slice(0, 10))}.png`)} className="text-xs text-slate-600 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white transition"><DownloadIcon sx={{ fontSize: 14 }} /> Tải ảnh</button>
                     </div>
-                    <div className="text-sm text-gray-700">{renderScheduleDetailed(viewing.scheduleJson, viewing.weekStart ?? viewing.date)}</div>
+                    <div className="text-sm text-slate-700">{renderScheduleDetailed(viewing.scheduleJson, viewing.weekStart ?? viewing.date)}</div>
                   </div>
                 </div>
               </div>

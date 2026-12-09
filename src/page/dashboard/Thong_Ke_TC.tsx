@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Wallet, Receipt, Sparkles, Download } from 'lucide-react';
 import {
   BarChart,
   Bar,
@@ -124,97 +125,153 @@ const ThongKeTC: React.FC = () => {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Bộ lọc */}
-      <div className="flex flex-wrap gap-4 items-center">
-        <select
-          value={selectedPeriod}
-          onChange={(e) => setSelectedPeriod(e.target.value as 'month' | 'quarter' | 'year')}
-          className="border rounded p-2"
-        >
-          <option value="month">Theo Tháng</option>
-          <option value="quarter">Theo Quý</option>
-          <option value="year">Theo Năm</option>
-        </select>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={compareMode} onChange={(e) => setCompareMode(e.target.checked)} />
-          So sánh với kỳ trước
-        </label>
+    <div className="w-full space-y-5">
+      {/* Header */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 flex-shrink-0">
+            <Wallet className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Thống kê tài chính</h1>
+            <p className="text-slate-500 text-sm mt-0.5">Tổng quan doanh thu, giao dịch và xu hướng tăng trưởng</p>
+          </div>
+        </div>
         <button
           onClick={handleDownloadChart}
-          className="bg-indigo-500 text-white px-3 py-2 rounded hover:bg-indigo-600"
+          className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors shadow-sm"
         >
-          Tải Biểu Đồ
+          <Download className="w-4 h-4" />
+          Tải biểu đồ
         </button>
+      </div>
+
+      {/* Bộ lọc */}
+      <div className="bg-white px-5 py-3.5 rounded-2xl shadow-sm border border-slate-200/80 flex flex-wrap gap-4 items-center justify-between">
+        <div className="flex flex-wrap gap-4 items-center">
+          <select
+            value={selectedPeriod}
+            onChange={(e) => setSelectedPeriod(e.target.value as 'month' | 'quarter' | 'year')}
+            className="border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-700 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors"
+          >
+            <option value="month">Theo Tháng</option>
+            <option value="quarter">Theo Quý</option>
+            <option value="year">Theo Năm</option>
+          </select>
+          <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={compareMode}
+              onChange={(e) => setCompareMode(e.target.checked)}
+              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            />
+            So sánh với kỳ trước
+          </label>
+        </div>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-indigo-500 text-white p-4 rounded-2xl shadow">
-          <p className="text-sm">Tổng Doanh Thu</p>
-          <p className="text-2xl font-bold">{totalRevenue.toLocaleString()} VND</p>
-          <p className={`text-sm ${growth >= 0 ? 'text-green-200' : 'text-red-200'}`}>
-            {growth >= 0 ? '+' : ''}{growth.toFixed(2)}% so với kỳ trước
-          </p>
+        <div className="bg-white border border-slate-200/80 p-5 rounded-2xl shadow-sm flex items-start justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-500 font-medium">Tổng doanh thu</p>
+            <p className="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums">{totalRevenue.toLocaleString()} VND</p>
+            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium mt-2 ${growth >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+              {growth >= 0 ? '+' : ''}{growth.toFixed(2)}% so với kỳ trước
+            </span>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+            <Wallet className="w-5 h-5" />
+          </div>
         </div>
-        <div className="bg-purple-500 text-white p-4 rounded-2xl shadow">
-          <p className="text-sm">Số Giao Dịch</p>
-          <p className="text-2xl font-bold">550</p>
+
+        <div className="bg-white border border-slate-200/80 p-5 rounded-2xl shadow-sm flex items-start justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-500 font-medium">Số giao dịch</p>
+            <p className="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums">550</p>
+            <p className="text-xs mt-2 text-slate-500">Giao dịch trong kỳ</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center flex-shrink-0">
+            <Receipt className="w-5 h-5" />
+          </div>
         </div>
-        <div className="bg-pink-500 text-white p-4 rounded-2xl shadow">
-          <p className="text-sm">Dịch Vụ Bán Chạy</p>
-          <p className="text-2xl font-bold">3</p>
+
+        <div className="bg-white border border-slate-200/80 p-5 rounded-2xl shadow-sm flex items-start justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-500 font-medium">Dịch vụ bán chạy</p>
+            <p className="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums">3</p>
+            <p className="text-xs mt-2 text-slate-500">Nhóm dịch vụ nổi bật</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
+            <Sparkles className="w-5 h-5" />
+          </div>
         </div>
       </div>
 
-      {/* Biểu đồ doanh thu */}
-      <div id="revenue-chart" className="bg-white p-4 rounded-2xl shadow">
-        <h2 className="text-lg font-bold mb-4">Biểu đồ Doanh Thu</h2>
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={data} onClick={(e) => setSelectedItem(e.activePayload?.[0]?.payload || null)}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="date" />
-            <YAxis />
-            <Tooltip formatter={(value) => value.toLocaleString() + ' VND'} />
-            <Legend />
-            <Bar dataKey="revenue" fill="#8884d8" name="Hiện tại" />
-            {compareMode && <Bar dataKey="prevRevenue" fill="#82ca9d" name="Kỳ trước" />}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      {/* Charts Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Biểu đồ doanh thu */}
+        <div id="revenue-chart" className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+          <h2 className="text-base font-semibold text-slate-900 mb-1">Biểu đồ doanh thu</h2>
+          <p className="text-xs text-slate-500 mb-4">Nhấn vào cột để xem chi tiết giao dịch</p>
+          <ResponsiveContainer width="100%" height={270}>
+            <BarChart data={data} onClick={(e) => setSelectedItem(e.activePayload?.[0]?.payload || null)}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+              <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+              <Tooltip
+                formatter={(value) => value.toLocaleString() + ' VND'}
+                contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}
+              />
+              <Legend wrapperStyle={{ fontSize: '12px' }} />
+              <Bar dataKey="revenue" fill="#3b82f6" radius={[6, 6, 0, 0]} name="Hiện tại" />
+              {compareMode && <Bar dataKey="prevRevenue" fill="#0d9488" radius={[6, 6, 0, 0]} name="Kỳ trước" />}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
 
-      {/* Biểu đồ đường */}
-      <div className="bg-white p-4 rounded-2xl shadow">
-        <h2 className="text-lg font-bold mb-4">Xu Hướng Doanh Thu</h2>
-        <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="date" />
-            <YAxis />
-            <Tooltip formatter={(value) => value.toLocaleString() + ' VND'} />
-            <Legend />
-            <Line type="monotone" dataKey="revenue" stroke="#8884d8" />
-          </LineChart>
-        </ResponsiveContainer>
+        {/* Biểu đồ đường */}
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+          <h2 className="text-base font-semibold text-slate-900 mb-1">Xu hướng doanh thu</h2>
+          <p className="text-xs text-slate-500 mb-4">Biến động doanh thu qua các kỳ</p>
+          <ResponsiveContainer width="100%" height={270}>
+            <LineChart data={data}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+              <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+              <Tooltip
+                formatter={(value) => value.toLocaleString() + ' VND'}
+                contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}
+              />
+              <Legend wrapperStyle={{ fontSize: '12px' }} />
+              <Line type="monotone" dataKey="revenue" stroke="#0d9488" strokeWidth={2.5} dot={{ r: 4, fill: '#0d9488' }} name="Doanh thu" />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
       </div>
 
       {/* Bảng chi tiết */}
-      <div className="bg-white p-4 rounded-2xl shadow overflow-x-auto">
-        <h2 className="text-lg font-bold mb-4">Bảng Chi Tiết</h2>
-        <table className="w-full border-collapse">
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 overflow-x-auto">
+        <h2 className="text-base font-semibold text-slate-900 mb-1">Bảng chi tiết</h2>
+        <p className="text-xs text-slate-500 mb-4">Nhấn vào một dòng để xem danh sách giao dịch trong kỳ</p>
+        <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="bg-gray-100">
-              <th className="p-2 text-left">Kỳ</th>
-              <th className="p-2 text-left">Doanh Thu</th>
-              <th className="p-2 text-left">Tỉ Lệ</th>
+            <tr className="bg-slate-50/80 text-slate-500 border-b border-slate-200/70">
+              <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider">Kỳ</th>
+              <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider">Doanh thu</th>
+              <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider">Tỉ lệ</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100">
             {data.map((row, i) => (
-              <tr key={i} className="border-b cursor-pointer hover:bg-gray-50" onClick={() => setSelectedItem(row)}>
-                <td className="p-2">{row.date}</td>
-                <td className="p-2">{row.revenue.toLocaleString()} VND</td>
-                <td className="p-2">{((row.revenue / totalRevenue) * 100).toFixed(2)}%</td>
+              <tr key={i} className="cursor-pointer hover:bg-slate-50/80 transition-colors" onClick={() => setSelectedItem(row)}>
+                <td className="py-3 px-4 font-medium text-slate-800">{row.date}</td>
+                <td className="py-3 px-4 text-slate-700 tabular-nums">{row.revenue.toLocaleString()} VND</td>
+                <td className="py-3 px-4">
+                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100 tabular-nums">
+                    {((row.revenue / totalRevenue) * 100).toFixed(2)}%
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -223,8 +280,8 @@ const ThongKeTC: React.FC = () => {
 
       {/* Modal chi tiết drill-down */}
       {selectedItem && (
-        <div className="fixed inset-0 bg-black/50 flex items-start md:items-center justify-center z-50 p-4">
-          <div className="bg-white p-6 rounded-xl shadow-lg w-full max-w-3xl">
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-start md:items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-xl border border-slate-200/80 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <h3 className="text-lg font-bold">Chi tiết {selectedItem.date}</h3>

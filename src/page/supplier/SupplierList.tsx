@@ -1,9 +1,10 @@
 import { useEffect, useState, useRef } from 'react';
-import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Table, TableBody, TableCell, TableHead, TableRow, TablePagination, TextField } from '@mui/material';
+import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton, Table, TableBody, TableCell, TableHead, TableRow, TablePagination, TextField, Typography } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
+import { Truck, Plus, Download } from 'lucide-react';
 import { SupplierAPI, Supplier } from '@/services/supplier';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 import ExcelJS from 'exceljs';
 
 export default function SupplierList() {
@@ -314,103 +315,228 @@ export default function SupplierList() {
     toastIdMapRef.current[id] = tId as unknown as number;
   };
 
+  const withContactCount = suppliers.filter(s => (s.phone || '').trim() !== '' && (s.email || '').trim() !== '').length;
+
   return (
-    <div className="p-4 bg-white rounded-xl">
-      <ToastContainer />
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold">Danh sách nhà cung cấp</h2>
-        <div className="flex items-center gap-2">
-          <TextField size="small" placeholder="Tìm mã, tên, SĐT..." value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} />
-          <Button variant="outlined" onClick={() => exportXlsx()}>Xuất Excel</Button>
-          <Button variant="contained" onClick={openCreate}>Tạo nhà cung cấp</Button>
+    <div className="w-full space-y-5">
+
+      {/* Header Section */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+            <Truck className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Danh sách nhà cung cấp</h1>
+            <p className="text-slate-500 text-sm mt-0.5">Quản lý đối tác cung ứng vật tư, thuốc và thiết bị nha khoa</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => exportXlsx()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-sm font-medium transition"
+          >
+            <Download className="w-4 h-4 text-slate-500" />
+            Xuất Excel
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium shadow-sm transition"
+          >
+            <Plus className="w-4 h-4" />
+            Tạo nhà cung cấp
+          </button>
         </div>
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center h-40"><CircularProgress /></div>
-      ) : (
-        <Table>
-          <TableHead>
-            <TableRow>
-                <TableCell onClick={() => toggleSort('code')} style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>Mã {sortBy === 'code' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</TableCell>
-                <TableCell onClick={() => toggleSort('name')} style={{ cursor: 'pointer' }}>Tên {sortBy === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</TableCell>
-                <TableCell> SĐT</TableCell>
-                <TableCell>Người đại diện</TableCell>
-                <TableCell>Email</TableCell>
-                <TableCell>Địa chỉ</TableCell>
-                <TableCell align="right">Hành động</TableCell>
-              </TableRow>
-          </TableHead>
-          <TableBody>
-            {paginated.map(s => (
-              <TableRow key={s.id} hover onClick={() => setSelectedDetails(s)} style={{ cursor: 'pointer' }}>
-                <TableCell onClick={(e) => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}>{s.code}</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>{s.name}</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>{s.phone}</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>{s.representative}</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>{s.email}</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>{s.address}</TableCell>
-                <TableCell align="right">
-                  <IconButton size="small" title="Sửa" onClick={(e) => { e.stopPropagation(); openEdit(s); }}><EditIcon fontSize="small" /></IconButton>
-                  <IconButton size="small" title="Xóa" onClick={(e) => { e.stopPropagation(); openDeleteDialog(s); }}><DeleteIcon fontSize="small" /></IconButton>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      {/* KPI Summary */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng nhà cung cấp</div>
+          <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{suppliers.length}</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Đầy đủ SĐT & Email</div>
+          <div className="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">{withContactCount}</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Kết quả hiển thị</div>
+          <div className="text-2xl font-bold text-slate-700 mt-1 tabular-nums">{filteredSorted.length}</div>
+        </div>
+      </div>
 
-      <TablePagination
-        component="div"
-        count={filteredSorted.length}
-        page={page}
-        onPageChange={handleChangePage}
-        rowsPerPage={rowsPerPage}
-        onRowsPerPageChange={handleChangeRowsPerPage}
-        rowsPerPageOptions={[5,10,25,50]}
-      />
+      {/* Filter & Table Card */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-1 min-w-[240px]">
+            <input
+              type="text"
+              placeholder="Tìm mã, tên, số điện thoại..."
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); setPage(0); }}
+              className="border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-700 w-full sm:w-72 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => { setQuery(''); setPage(0); }}
+                className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
+              >
+                Đặt lại
+              </button>
+            )}
+          </div>
+          <div className="text-xs font-medium text-slate-500 tabular-nums">
+            Hiển thị {paginated.length} / {filteredSorted.length} nhà cung cấp
+          </div>
+        </div>
 
-      <Dialog open={dialogOpen} onClose={closeCreate} maxWidth="sm" fullWidth>
-        <DialogTitle>{isEditing ? 'Chỉnh sửa nhà cung cấp' : 'Tạo nhà cung cấp'}</DialogTitle>
-        <DialogContent>
-          <TextField fullWidth margin="normal" label="Mã" value={form.code || ''} onChange={(e) => setForm(prev => ({ ...prev, code: e.target.value }))} />
-          <TextField fullWidth margin="normal" label="Tên" value={form.name || ''} onChange={(e) => setForm(prev => ({ ...prev, name: e.target.value }))} />
-          <TextField fullWidth margin="normal" label="Số điện thoại" value={form.phone || ''} onChange={(e) => setForm(prev => ({ ...prev, phone: e.target.value }))} />
-          <TextField fullWidth margin="normal" label="Người đại diện" value={form.representative || ''} onChange={(e) => setForm(prev => ({ ...prev, representative: e.target.value }))} />
-          <TextField fullWidth margin="normal" label="Email" value={form.email || ''} onChange={(e) => setForm(prev => ({ ...prev, email: e.target.value }))} />
-          <TextField fullWidth margin="normal" label="Địa chỉ" value={form.address || ''} onChange={(e) => setForm(prev => ({ ...prev, address: e.target.value }))} />
+        {loading ? (
+          <div className="flex items-center justify-center h-44"><CircularProgress /></div>
+        ) : (
+          <div className="overflow-x-auto border border-slate-200/80 rounded-xl">
+            <Table size="small">
+              <TableHead sx={{ bgcolor: '#f8fafc' }}>
+                <TableRow>
+                  <TableCell onClick={() => toggleSort('code')} sx={{ cursor: 'pointer', whiteSpace: 'nowrap', fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>
+                    Mã {sortBy === 'code' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                  </TableCell>
+                  <TableCell onClick={() => toggleSort('name')} sx={{ cursor: 'pointer', fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>
+                    Tên nhà cung cấp {sortBy === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>SĐT</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Người đại diện</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Email</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Địa chỉ</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Hành động</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {paginated.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-8 text-slate-400">Không tìm thấy nhà cung cấp nào.</TableCell>
+                  </TableRow>
+                ) : (
+                  paginated.map(s => (
+                    <TableRow key={s.id} hover onClick={() => setSelectedDetails(s)} sx={{ cursor: 'pointer', '&:hover': { bgcolor: '#f8fafc' } }}>
+                      <TableCell onClick={(e) => e.stopPropagation()} sx={{ whiteSpace: 'nowrap' }}>
+                        <span className="inline-flex px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-800 font-mono text-xs font-semibold">
+                          {s.code || '-'}
+                        </span>
+                      </TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()} sx={{ fontWeight: 500, color: '#0f172a' }}>{s.name}</TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()} sx={{ color: '#334155', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{s.phone || '-'}</TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()} sx={{ color: '#475569' }}>{s.representative || '-'}</TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()} sx={{ color: '#475569' }}>{s.email || '-'}</TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()} sx={{ color: '#64748b', maxWidth: 220 }} className="truncate">{s.address || '-'}</TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                        <IconButton size="small" title="Sửa" onClick={(e) => { e.stopPropagation(); openEdit(s); }}>
+                          <EditIcon fontSize="small" className="text-slate-400 hover:text-blue-600" />
+                        </IconButton>
+                        <IconButton size="small" title="Xóa" onClick={(e) => { e.stopPropagation(); openDeleteDialog(s); }}>
+                          <DeleteIcon fontSize="small" className="text-slate-400 hover:text-rose-600" />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+
+        <TablePagination
+          component="div"
+          count={filteredSorted.length}
+          page={page}
+          onPageChange={handleChangePage}
+          rowsPerPage={rowsPerPage}
+          onRowsPerPageChange={handleChangeRowsPerPage}
+          rowsPerPageOptions={[5, 10, 25, 50]}
+        />
+      </div>
+
+      {/* Create/Edit Dialog */}
+      <Dialog open={dialogOpen} onClose={closeCreate} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0' } }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>
+          {isEditing ? 'Chỉnh sửa nhà cung cấp' : 'Tạo nhà cung cấp mới'}
+        </DialogTitle>
+        <DialogContent dividers sx={{ borderColor: '#f1f5f9' }}>
+          <Grid container spacing={2} sx={{ mt: 0.2 }}>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth size="small" label="Mã nhà cung cấp" value={form.code || ''} onChange={(e) => setForm(prev => ({ ...prev, code: e.target.value }))} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth size="small" label="Tên nhà cung cấp" value={form.name || ''} onChange={(e) => setForm(prev => ({ ...prev, name: e.target.value }))} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth size="small" label="Số điện thoại" value={form.phone || ''} onChange={(e) => setForm(prev => ({ ...prev, phone: e.target.value }))} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth size="small" label="Người đại diện" value={form.representative || ''} onChange={(e) => setForm(prev => ({ ...prev, representative: e.target.value }))} />
+            </Grid>
+            <Grid item xs={12}>
+              <TextField fullWidth size="small" label="Email" value={form.email || ''} onChange={(e) => setForm(prev => ({ ...prev, email: e.target.value }))} />
+            </Grid>
+            <Grid item xs={12}>
+              <TextField fullWidth size="small" label="Địa chỉ" value={form.address || ''} onChange={(e) => setForm(prev => ({ ...prev, address: e.target.value }))} />
+            </Grid>
+          </Grid>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={closeCreate}>Hủy</Button>
-          <Button variant="contained" onClick={handleSave} disabled={creating || updating}>{(creating || updating) ? <CircularProgress size={18} /> : (isEditing ? 'Lưu' : 'Tạo')}</Button>
+        <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+          <Button onClick={closeCreate} sx={{ textTransform: 'none', color: '#475569' }}>Hủy</Button>
+          <Button variant="contained" onClick={handleSave} disabled={creating || updating} sx={{ textTransform: 'none', borderRadius: 2, bgcolor: '#0f172a', '&:hover': { bgcolor: '#1e293b' } }}>
+            {(creating || updating) ? <CircularProgress size={18} color="inherit" /> : (isEditing ? 'Lưu thay đổi' : 'Tạo nhà cung cấp')}
+          </Button>
         </DialogActions>
       </Dialog>
 
       {/* Details dialog (read-only) */}
-      <Dialog open={!!selectedDetails} onClose={() => setSelectedDetails(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>Chi tiết nhà cung cấp</DialogTitle>
-        <DialogContent>
-          <TextField fullWidth margin="normal" label="Mã" value={selectedDetails?.code || ''} InputProps={{ readOnly: true }} />
-          <TextField fullWidth margin="normal" label="Tên" value={selectedDetails?.name || ''} InputProps={{ readOnly: true }} />
-          <TextField fullWidth margin="normal" label="Số điện thoại" value={selectedDetails?.phone || ''} InputProps={{ readOnly: true }} />
-          <TextField fullWidth margin="normal" label="Người đại diện" value={selectedDetails?.representative || ''} InputProps={{ readOnly: true }} />
-          <TextField fullWidth margin="normal" label="Email" value={selectedDetails?.email || ''} InputProps={{ readOnly: true }} />
-          <TextField fullWidth margin="normal" label="Địa chỉ" value={selectedDetails?.address || ''} InputProps={{ readOnly: true }} />
+      <Dialog open={!!selectedDetails} onClose={() => setSelectedDetails(null)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0' } }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>Chi tiết nhà cung cấp</DialogTitle>
+        <DialogContent dividers sx={{ borderColor: '#f1f5f9' }}>
+          <Grid container spacing={2} sx={{ mt: 0.2 }}>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth size="small" label="Mã" value={selectedDetails?.code || ''} InputProps={{ readOnly: true }} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth size="small" label="Tên" value={selectedDetails?.name || ''} InputProps={{ readOnly: true }} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth size="small" label="Số điện thoại" value={selectedDetails?.phone || ''} InputProps={{ readOnly: true }} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth size="small" label="Người đại diện" value={selectedDetails?.representative || ''} InputProps={{ readOnly: true }} />
+            </Grid>
+            <Grid item xs={12}>
+              <TextField fullWidth size="small" label="Email" value={selectedDetails?.email || ''} InputProps={{ readOnly: true }} />
+            </Grid>
+            <Grid item xs={12}>
+              <TextField fullWidth size="small" label="Địa chỉ" value={selectedDetails?.address || ''} InputProps={{ readOnly: true }} />
+            </Grid>
+          </Grid>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setSelectedDetails(null)}>Đóng</Button>
-          <Button variant="contained" onClick={() => { if (selectedDetails) { openEdit(selectedDetails); setSelectedDetails(null); } }}>Chỉnh sửa</Button>
+        <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+          <Button onClick={() => setSelectedDetails(null)} sx={{ textTransform: 'none', color: '#475569' }}>Đóng</Button>
+          <Button variant="contained" onClick={() => { if (selectedDetails) { openEdit(selectedDetails); setSelectedDetails(null); } }} sx={{ textTransform: 'none', borderRadius: 2, bgcolor: '#0f172a', '&:hover': { bgcolor: '#1e293b' } }}>
+            Chỉnh sửa
+          </Button>
         </DialogActions>
       </Dialog>
+
       {/* Delete confirmation dialog */}
-      <Dialog open={deleteDialogOpen} onClose={closeDeleteDialog} maxWidth="xs" fullWidth>
-        <DialogTitle>Xác nhận xóa</DialogTitle>
+      <Dialog open={deleteDialogOpen} onClose={closeDeleteDialog} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0' } }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>Xác nhận xóa</DialogTitle>
         <DialogContent>
-          Bạn có chắc muốn xóa nhà cung cấp "{deleteCandidate?.name}"?
+          <Typography variant="body2" sx={{ color: '#475569' }}>
+            Bạn có chắc muốn xóa nhà cung cấp <strong>{deleteCandidate?.name}</strong>?
+          </Typography>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={closeDeleteDialog}>Hủy</Button>
-          <Button color="error" variant="contained" onClick={handleConfirmDelete}>Xóa</Button>
+        <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+          <Button onClick={closeDeleteDialog} sx={{ textTransform: 'none', color: '#475569' }}>Hủy</Button>
+          <Button color="error" variant="contained" onClick={handleConfirmDelete} sx={{ textTransform: 'none', borderRadius: 2 }}>Xóa</Button>
         </DialogActions>
       </Dialog>
     </div>

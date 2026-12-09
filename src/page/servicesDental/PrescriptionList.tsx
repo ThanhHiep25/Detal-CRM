@@ -30,15 +30,15 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import PrintIcon from '@mui/icons-material/Print';
-import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
+import { ClipboardCheck, Download, Printer, Trash2 } from 'lucide-react';
 import PrescriptionAPI, { type Prescription } from '../../services/prescription';
 import DrugAPI, { type DrugItem } from '../../services/drugs';
 import ExcelJS from 'exceljs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 
 export default function PrescriptionListPage() {
   const theme = useTheme();
@@ -48,7 +48,9 @@ export default function PrescriptionListPage() {
   const [loadingDrugs, setLoadingDrugs] = useState(false);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [drugsList, setDrugsList] = useState<DrugItem[]>([]);
-  const [filterDate, setFilterDate] = useState<Date | null>(null);
+  const [filterDateFrom, setFilterDateFrom] = useState<Date | null>(null);
+  const [filterDateTo, setFilterDateTo] = useState<Date | null>(null);
+  const [filterDoctor, setFilterDoctor] = useState<string>('');
   const [selectionModel, setSelectionModel] = useState<GridRowSelectionModel>([]);
   const [searchText, setSearchText] = useState('');
 
@@ -116,17 +118,35 @@ export default function PrescriptionListPage() {
     );
   });
 
-  // apply date filter (by createdAt date) if set, then sort newest first
+  const doctorOptions = Array.from(
+    new Set(
+      prescriptions
+        .map(p => (p.doctor?.name || p.doctorName || '').trim())
+        .filter(Boolean)
+    )
+  );
+
+  // apply doctor & date range filter (by createdAt date) if set, then sort newest first
   const filteredWithDate = filtered
     .filter(p => {
-      if (!filterDate) return true;
+      if (filterDoctor) {
+        const dName = (p.doctor?.name || p.doctorName || '').trim();
+        if (dName !== filterDoctor) return false;
+      }
+      if (!filterDateFrom && !filterDateTo) return true;
       if (!p.createdAt) return false;
       const d = new Date(p.createdAt);
-      return (
-        d.getFullYear() === filterDate.getFullYear() &&
-        d.getMonth() === filterDate.getMonth() &&
-        d.getDate() === filterDate.getDate()
-      );
+      if (filterDateFrom) {
+        const from = new Date(filterDateFrom);
+        from.setHours(0, 0, 0, 0);
+        if (d < from) return false;
+      }
+      if (filterDateTo) {
+        const to = new Date(filterDateTo);
+        to.setHours(23, 59, 59, 999);
+        if (d > to) return false;
+      }
+      return true;
     })
     .sort((a, b) => {
       const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -163,6 +183,7 @@ export default function PrescriptionListPage() {
   const [viewOpen, setViewOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
   const [selected, setSelected] = useState<Prescription | null>(null);
   const [originalSelected, setOriginalSelected] = useState<Prescription | null>(null);
   const [drugToAdd, setDrugToAdd] = useState<DrugItem | null>(null);
@@ -267,7 +288,7 @@ export default function PrescriptionListPage() {
       sheet.getCell('A3').value = 'Thời gian xuất';
       sheet.getCell('B3').value = exportedAt;
       sheet.getCell('A4').value = 'Bộ lọc';
-      sheet.getCell('B4').value = searchText || (filterDate ? new Date(filterDate).toLocaleDateString() : 'Tất cả');
+      sheet.getCell('B4').value = searchText || (filterDoctor ? filterDoctor : 'Tất cả');
       sheet.getCell('A5').value = 'Số lượng bản ghi';
       sheet.getCell('B5').value = totalCount;
       sheet.getCell('A6').value = 'Tổng thanh toán (đ)';
@@ -333,18 +354,25 @@ export default function PrescriptionListPage() {
     }
   };
 
-  const handleBulkDelete = async () => {
+  const handleBulkDelete = () => {
     if (!selectionModel || selectionModel.length === 0) {
       toast.info('Chọn ít nhất một đơn để xóa');
       return;
     }
-    // confirm
-    if (!window.confirm(`Xóa ${selectionModel.length} đơn? Hành động này không thể hoàn tác.`)) return;
+    setBulkDeleteConfirmOpen(true);
+  };
+
+  const confirmBulkDelete = async () => {
+    if (!selectionModel || selectionModel.length === 0) {
+      setBulkDeleteConfirmOpen(false);
+      return;
+    }
     try {
       setLoading(true);
       await Promise.all(selectionModel.map(id => PrescriptionAPI.delete(Number(id))));
       toast.success('Đã xóa');
       setSelectionModel([]);
+      setBulkDeleteConfirmOpen(false);
       void loadData();
     } catch {
       toast.error('Lỗi khi xóa');
@@ -369,6 +397,10 @@ export default function PrescriptionListPage() {
     setTimeout(() => { win.print(); }, 500);
   };
 
+  const escapeHtml = (s: unknown) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
   // Helper to build invoice inner content (used for printing, PDF export)
   const buildInvoiceContentHtml = (pres: Prescription) => {
     const rowsHtml = (pres.drugs || []).map(d => {
@@ -376,7 +408,7 @@ export default function PrescriptionListPage() {
       const unit = Number(d.drugPrice ?? 0);
       const qty = d.quantity ?? 1;
       const line = Number(d.lineTotal ?? unit * qty);
-      return `<tr><td style="padding:8px;border-bottom:1px solid #eee">${d.drugName}${d.note ? ` — ${d.note}` : ''}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:center">${qty}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${unit.toLocaleString('vi-VN')} đ</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${line.toLocaleString('vi-VN')} đ</td></tr>`;
+      return `<tr><td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(d.drugName)}${d.note ? ` — ${escapeHtml(d.note)}` : ''}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:center">${qty}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${unit.toLocaleString('vi-VN')} đ</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${line.toLocaleString('vi-VN')} đ</td></tr>`;
     }).join('');
 
     const subtotal = pres.totalAmount ?? 0;
@@ -397,8 +429,8 @@ export default function PrescriptionListPage() {
             <div style="font-size:12px;color:#444">SĐT: 0123456789</div>
           </div>
           <div style="text-align:right">
-            <div style="font-weight:700">Hóa đơn: #${pres.id}</div>
-            <div style="font-size:12px;color:#444">Ngày: ${pres.createdAt ? new Date(pres.createdAt).toLocaleString() : ''}</div>
+            <div style="font-weight:700">Hóa đơn: #${escapeHtml(pres.id)}</div>
+            <div style="font-size:12px;color:#444">Ngày: ${pres.createdAt ? escapeHtml(new Date(pres.createdAt).toLocaleString()) : ''}</div>
           </div>
         </div>
         <hr style="border:none;border-bottom:1px solid #ddd;margin:8px 0"/>
@@ -406,12 +438,12 @@ export default function PrescriptionListPage() {
         <div style="display:flex;justify-content:space-between;margin-bottom:12px">
           <div>
             <div style="font-size:13px;font-weight:600">Bệnh nhân</div>
-            <div style="font-size:13px">${pres.patient?.fullName || pres.patient?.username || pres.patientName || ''}</div>
-            <div style="font-size:12px;color:#555">${patientContact}</div>
+            <div style="font-size:13px">${escapeHtml(pres.patient?.fullName || pres.patient?.username || pres.patientName || '')}</div>
+            <div style="font-size:12px;color:#555">${escapeHtml(patientContact)}</div>
           </div>
           <div style="text-align:right">
             <div style="font-size:13px;font-weight:600">Bác sĩ</div>
-            <div style="font-size:13px">${pres.doctor?.name || pres.doctorName || ''}</div>
+            <div style="font-size:13px">${escapeHtml(pres.doctor?.name || pres.doctorName || '')}</div>
           </div>
         </div>
 
@@ -432,25 +464,25 @@ export default function PrescriptionListPage() {
         <div style="display:flex;justify-content:flex-end;margin-top:12px">
           <div style="width:320px">
             <div style="display:flex;justify-content:space-between;padding:6px 0"><div>Tổng</div><div>${(subtotal).toLocaleString('vi-VN')} đ</div></div>
-            <div style="display:flex;justify-content:space-between;padding:6px 0"><div>Giảm</div><div>${discountLabel}</div></div>
+            <div style="display:flex;justify-content:space-between;padding:6px 0"><div>Giảm</div><div>${escapeHtml(discountLabel)}</div></div>
             <div style="display:flex;justify-content:space-between;padding:6px 0;font-weight:700;font-size:1.05em"><div>Thanh toán</div><div>${(total).toLocaleString('vi-VN')} đ</div></div>
           </div>
         </div>
 
-        <div style="margin-top:12px"><strong>Ghi chú:</strong> ${pres.note || '-'}</div>
+        <div style="margin-top:12px"><strong>Ghi chú:</strong> ${escapeHtml(pres.note || '-')}</div>
 
         <div style="margin-top:28px; display:flex; justify-content:space-between; align-items:flex-end;">
           <div style="width:48%; text-align:left">
             <div style="font-size:13px;color:#444">Bệnh nhân:</div>
             <div style="font-style:italic;color:#666;margin-bottom:6px">(Chữ ký xác nhận)</div>
             <div style="height:60px"></div>
-            <div style="border-top:1px solid #000; display:inline-block; padding-top:6px">${pres.patient?.fullName || pres.patient?.username || pres.patientName || ''}</div>
+            <div style="border-top:1px solid #000; display:inline-block; padding-top:6px">${escapeHtml(pres.patient?.fullName || pres.patient?.username || pres.patientName || '')}</div>
           </div>
           <div style="width:48%; text-align:right">
             <div style="font-size:13px;color:#444">Bác sĩ kê đơn / điều trị</div>
             <div style="font-style:italic;color:#666;margin-bottom:6px">(Chữ ký xác nhận)</div>
             <div style="height:60px"></div>
-            <div style="border-top:1px solid #000; display:inline-block; padding-top:6px">${pres.doctor?.name || pres.doctorName || ''}</div>
+            <div style="border-top:1px solid #000; display:inline-block; padding-top:6px">${escapeHtml(pres.doctor?.name || pres.doctorName || '')}</div>
           </div>
         </div>
       </div>
@@ -461,109 +493,217 @@ export default function PrescriptionListPage() {
 
   const buildWrappedInvoiceHtml = (pres: Prescription) => buildWrappedHtml(buildInvoiceContentHtml(pres));
 
+  const totalRevenue = prescriptions.reduce((s, p) => s + (p.finalAmount ?? 0), 0);
+
   return (
-    <div className="p-4 bg-white rounded-xl">
+    <div className="w-full space-y-5">
+
       {/* Header Section */}
-      <div className="bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-500 text-white rounded-2xl shadow-lg p-6 flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="uppercase text-xs tracking-[0.2em] opacity-80">Quản lý</p>
-            <Typography variant="h5" fontWeight="bold" className="text-white">Danh sách đơn thuốc</Typography>
-
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+            <ClipboardCheck className="w-5 h-5" />
           </div>
-
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Danh sách đơn thuốc</h1>
+            <p className="text-slate-500 text-sm mt-0.5">Tra cứu, in ấn, xuất Excel và quản lý đơn thuốc đã kê</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportXlsx}
+            disabled={exportingXlsx}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-sm font-medium transition"
+          >
+            {exportingXlsx ? <CircularProgress size={16} /> : <Download className="w-4 h-4 text-slate-500" />}
+            Xuất Excel
+          </button>
+          <button
+            type="button"
+            onClick={handlePrintSelected}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium shadow-sm transition"
+          >
+            <Printer className="w-4 h-4" />
+            In đơn
+          </button>
         </div>
       </div>
 
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, bgcolor: 'white', borderRadius: 1, mb: 2 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center">
-          <TextField size="small" placeholder="Tìm theo bệnh nhân, bác sĩ, mã..." value={searchText} onChange={(e) => setSearchText(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 240 } }} />
+      {/* KPI Summary */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng đơn thuốc</div>
+          <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{prescriptions.length}</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-blue-600">Tổng giá trị đơn</div>
+          <div className="text-2xl font-bold text-blue-700 mt-1 tabular-nums">{totalRevenue.toLocaleString('vi-VN')} đ</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Kết quả hiển thị</div>
+          <div className="text-2xl font-bold text-slate-700 mt-1 tabular-nums">{filteredWithDate.length}</div>
+        </div>
+      </div>
 
-          <Box sx={{ width: { xs: '100%', sm: 320 } }}>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-              <DatePicker
-                value={filterDate}
-                onChange={(newValue) => setFilterDate(newValue ? new Date(newValue.valueOf()) : null)}
-                slotProps={{ textField: { size: 'small' } }}
-              />
-            </LocalizationProvider>
-          </Box>
+      {/* Filter & DataGrid Card */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
+            <input
+              type="text"
+              placeholder="Tìm theo bệnh nhân, bác sĩ, mã đơn..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              className="border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-700 w-full sm:w-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+            />
+            <select
+              value={filterDoctor}
+              onChange={(e) => setFilterDoctor(e.target.value)}
+              className="border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+            >
+              <option value="">Tất cả bác sĩ</option>
+              {doctorOptions.map(doc => (
+                <option key={doc} value={doc}>{doc}</option>
+              ))}
+            </select>
+            <div className="w-full sm:w-40">
+              <LocalizationProvider dateAdapter={AdapterDateFns}>
+                <DatePicker
+                  label="Từ ngày"
+                  value={filterDateFrom}
+                  onChange={(newValue) => setFilterDateFrom(newValue ? new Date(newValue.valueOf()) : null)}
+                  slotProps={{ textField: { size: 'small', fullWidth: true } }}
+                />
+              </LocalizationProvider>
+            </div>
+            <div className="w-full sm:w-40">
+              <LocalizationProvider dateAdapter={AdapterDateFns}>
+                <DatePicker
+                  label="Đến ngày"
+                  value={filterDateTo}
+                  onChange={(newValue) => setFilterDateTo(newValue ? new Date(newValue.valueOf()) : null)}
+                  slotProps={{ textField: { size: 'small', fullWidth: true } }}
+                />
+              </LocalizationProvider>
+            </div>
+            {(filterDateFrom || filterDateTo || filterDoctor || searchText) && (
+              <button
+                type="button"
+                onClick={() => { setFilterDateFrom(null); setFilterDateTo(null); setFilterDoctor(''); setSearchText(''); }}
+                className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
+              >
+                Đặt lại
+              </button>
+            )}
+          </div>
 
-          <Box />
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Button variant="outlined" onClick={() => { setFilterDate(null); setSearchText(''); }}>Reset</Button>
-            <IconButton title="Xuất Excel" onClick={handleExportXlsx}>
-              {exportingXlsx ? <CircularProgress size={18} /> : <FileDownloadIcon />}
-            </IconButton>
-            <IconButton title="In" onClick={handlePrintSelected}><PrintIcon /></IconButton>
-            <IconButton title="Xóa chọn" onClick={handleBulkDelete} color="error"><DeleteSweepIcon /></IconButton>
-          </Stack>
-        </Stack>
-      </Box>
+          <button
+            type="button"
+            onClick={handleBulkDelete}
+            disabled={!selectionModel || selectionModel.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 disabled:opacity-45 disabled:pointer-events-none text-rose-600 border border-rose-200/80 rounded-xl text-xs font-medium transition"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Xóa chọn {selectionModel.length > 0 ? `(${selectionModel.length})` : ''}
+          </button>
+        </div>
 
-      <Box sx={{ bgcolor: 'white', borderRadius: 1 }}>
-        <ToastContainer position="top-right" limit={3} />
         {loading ? (
-          <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}><CircularProgress /></Box>
+          <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}><CircularProgress /></Box>
         ) : (
           <Box sx={{ minHeight: 0, maxWidth: '100%' }} ref={containerRef}>
-            {/* Choose columns based on breakpoint to improve mobile UX */}
             {(() => {
               const commonCols: GridColDef[] = [
-                { field: 'id', headerName: 'ID', width: 90 },
-                { field: 'patient', headerName: 'Bệnh nhân', flex: 1, minWidth: 160 },
+                {
+                  field: 'id',
+                  headerName: 'Mã',
+                  width: 90,
+                  renderCell: (params) => <span className="text-slate-500 font-medium tabular-nums">#{params.value}</span>
+                },
+                {
+                  field: 'patient',
+                  headerName: 'Bệnh nhân',
+                  flex: 1,
+                  minWidth: 160,
+                  renderCell: (params) => <span className="font-medium text-slate-900">{params.value || '-'}</span>
+                },
               ];
 
               const tabletCols: GridColDef[] = [
                 { field: 'doctorName', headerName: 'Bác sĩ', width: 180 },
-                { field: 'finalAmountFormatted', headerName: 'Thanh toán', width: 140 },
+                {
+                  field: 'finalAmountFormatted',
+                  headerName: 'Thanh toán',
+                  width: 140,
+                  renderCell: (params) => <span className="font-semibold text-blue-600 tabular-nums">{params.value}</span>
+                },
               ];
 
               const desktopCols: GridColDef[] = [
-                { field: 'doctorName', headerName: 'Bác sĩ', width: 200 },
-                { field: 'totalFormatted', headerName: 'Tổng', width: 130 },
-                { field: 'discountLabel', headerName: 'Giảm', width: 140 },
-                { field: 'finalAmountFormatted', headerName: 'Thanh toán', width: 150 },
-                { field: 'createdAtStr', headerName: 'Ngày', width: 180 },
+                { field: 'doctorName', headerName: 'Bác sĩ', width: 190 },
+                {
+                  field: 'totalFormatted',
+                  headerName: 'Tổng',
+                  width: 130,
+                  renderCell: (params) => <span className="tabular-nums text-slate-600">{params.value}</span>
+                },
+                {
+                  field: 'discountLabel',
+                  headerName: 'Giảm',
+                  width: 120,
+                  renderCell: (params) => <span className="tabular-nums text-emerald-600 font-medium">{params.value}</span>
+                },
+                {
+                  field: 'finalAmountFormatted',
+                  headerName: 'Thanh toán',
+                  width: 145,
+                  renderCell: (params) => <span className="font-semibold text-slate-900 tabular-nums">{params.value}</span>
+                },
+                {
+                  field: 'createdAtStr',
+                  headerName: 'Ngày tạo',
+                  width: 175,
+                  renderCell: (params) => <span className="text-xs text-slate-500 tabular-nums">{params.value}</span>
+                },
               ];
 
               const actionCol: GridColDef = {
-                field: 'actions', headerName: 'Thao tác', width: 140, sortable: false, filterable: false,
+                field: 'actions', headerName: 'Thao tác', width: 130, sortable: false, filterable: false, align: 'right', headerAlign: 'right',
                 renderCell: (params) => {
                   const id = params.row.id as number;
                   const pres = prescriptions.find(p => p.id === id) || null;
                   return (
-                    <>
-                      <IconButton size="small" onClick={() => { 
+                    <div className="flex items-center justify-end gap-0.5">
+                      <IconButton size="small" onClick={() => {
                         const copy = pres ? JSON.parse(JSON.stringify(pres)) : null;
-                        setSelected(copy); 
-                        setViewOpen(true); 
-                      }} title="Xem">
-                        <VisibilityIcon fontSize="small" />
+                        setSelected(copy);
+                        setViewOpen(true);
+                      }} title="Xem chi tiết">
+                        <VisibilityIcon fontSize="small" className="text-slate-400 hover:text-slate-700" />
                       </IconButton>
-                      <IconButton size="small" onClick={() => { 
+                      <IconButton size="small" onClick={() => {
                         const copy = pres ? JSON.parse(JSON.stringify(pres)) : null;
                         setSelected(copy);
                         setOriginalSelected(copy);
-                        setEditOpen(true); 
-                      }} title="Sửa">
-                        <EditIcon fontSize="small" />
+                        setEditOpen(true);
+                      }} title="Chỉnh sửa">
+                        <EditIcon fontSize="small" className="text-slate-400 hover:text-blue-600" />
                       </IconButton>
-                      <IconButton size="small" onClick={() => { 
+                      <IconButton size="small" onClick={() => {
                         const copy = pres ? JSON.parse(JSON.stringify(pres)) : null;
-                        setSelected(copy); 
-                        setDeleteConfirmOpen(true); 
+                        setSelected(copy);
+                        setDeleteConfirmOpen(true);
                       }} title="Xóa">
-                        <DeleteIcon fontSize="small" />
+                        <DeleteIcon fontSize="small" className="text-slate-400 hover:text-rose-600" />
                       </IconButton>
-                    </>
+                    </div>
                   );
                 }
               };
 
-              // choose columns based on breakpoint: mobile (xs) minimal, tablet (sm) medium, desktop full
               let cols: GridColDef[] = [];
-              if (isXs) cols = [...commonCols, { field: 'finalAmountFormatted', headerName: 'Thanh toán', width: 140 }, actionCol];
+              if (isXs) cols = [...commonCols, { field: 'finalAmountFormatted', headerName: 'Thanh toán', width: 130 }, actionCol];
               else if (isSm) cols = [...commonCols, ...tabletCols, actionCol];
               else cols = [...commonCols, ...desktopCols, actionCol];
 
@@ -573,123 +713,153 @@ export default function PrescriptionListPage() {
                   getRowId={(r: GridRow) => r.id}
                   columns={cols}
                   initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-                  pageSizeOptions={[10, 25, 50]}
+                  pageSizeOptions={[5, 10, 25, 50]}
                   checkboxSelection
                   rowSelectionModel={selectionModel}
                   onRowSelectionModelChange={(newModel: GridRowSelectionModel) => setSelectionModel(newModel)}
                   disableRowSelectionOnClick
-                  rowHeight={isXs ? 52 : 60}
+                  rowHeight={isXs ? 52 : 56}
                   loading={loading}
-                  autoHeight={isXs}
-                  sx={{ width: '100%' }}
+                  autoHeight
+                  sx={{
+                    width: '100%',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '12px',
+                    fontFamily: 'inherit',
+                    '& .MuiDataGrid-columnHeaders': {
+                      backgroundColor: '#f8fafc',
+                      color: '#475569',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.04em',
+                      borderBottom: '1px solid #e2e8f0',
+                    },
+                    '& .MuiDataGrid-cell': {
+                      borderBottom: '1px solid #f1f5f9',
+                      display: 'flex',
+                      alignItems: 'center',
+                    },
+                    '& .MuiDataGrid-row:hover': {
+                      backgroundColor: '#f8fafc',
+                    },
+                    '& .MuiDataGrid-footerContainer': {
+                      borderTop: '1px solid #e2e8f0',
+                    },
+                  }}
                 />
               );
             })()}
           </Box>
         )}
-      </Box>
+      </div>
 
       {/* View dialog */}
-      <Dialog open={viewOpen} onClose={() => setViewOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle>Chi tiết đơn thuốc</DialogTitle>
-        <DialogContent dividers>
+      <Dialog open={viewOpen} onClose={() => setViewOpen(false)} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0' } }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>Chi tiết đơn thuốc</DialogTitle>
+        <DialogContent dividers sx={{ borderColor: '#f1f5f9' }}>
           {selected ? (
-            <Box>
-              <Grid container spacing={2}>
-                <Grid item xs={12} sm={6}>
-                  <Typography variant="h6">Phòng khám / Nhà thuốc</Typography>
-                  <Typography variant="body2">Địa chỉ: 123, Vạn Kiếp, Thành phố Hồ Chí Minh</Typography>
-                  <Typography variant="body2">SĐT: 0123456789</Typography>
-                </Grid>
-                <Grid item xs={12} sm={6} sx={{ textAlign: { xs: 'left', sm: 'right' } }}>
-                  <Typography variant="subtitle1">Hóa đơn: #{selected.id}</Typography>
-                  <Typography variant="body2">Ngày: {selected.createdAt ? new Date(selected.createdAt).toLocaleString() : ''}</Typography>
-                </Grid>
-              </Grid>
+            <Box className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-4 pb-3 border-b border-slate-100">
+                <div>
+                  <div className="text-base font-bold text-slate-900">Phòng khám / Nhà thuốc</div>
+                  <div className="text-xs text-slate-500 mt-0.5">Địa chỉ: 123, Vạn Kiếp, Thành phố Hồ Chí Minh • SĐT: 0123456789</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-sm font-semibold text-blue-600 tabular-nums">Hóa đơn #{selected.id}</div>
+                  <div className="text-xs text-slate-500 tabular-nums">{selected.createdAt ? new Date(selected.createdAt).toLocaleString('vi-VN') : ''}</div>
+                </div>
+              </div>
 
-              <Divider sx={{ my: 2 }} />
-
-              <Grid container spacing={2}>
-                <Grid item xs={12} sm={6}>
-                  <Typography variant="subtitle2">Bệnh nhân</Typography>
-                  <Typography>{selected.patient?.fullName || selected.patient?.username || selected.patientName || ''}</Typography>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-slate-50/80 border border-slate-200/70 rounded-xl p-3.5">
+                <div>
+                  <div className="text-xs font-medium text-slate-400">Bệnh nhân</div>
+                  <div className="text-sm font-semibold text-slate-900 mt-0.5">{selected.patient?.fullName || selected.patient?.username || selected.patientName || '-'}</div>
                   {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                  <Typography variant="body2">{selected.patient?.email || (selected as any).patientPhone || selected.patientEmail || ''}</Typography>
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <Typography variant="subtitle2">Bác sĩ</Typography>
-                  <Typography>{selected.doctor?.name || selected.doctorName || ''}</Typography>
-                </Grid>
-              </Grid>
+                  <div className="text-xs text-slate-500">{selected.patient?.email || (selected as any).patientPhone || selected.patientEmail || ''}</div>
+                </div>
+                <div className="sm:text-right">
+                  <div className="text-xs font-medium text-slate-400">Bác sĩ</div>
+                  <div className="text-sm font-semibold text-slate-900 mt-0.5">{selected.doctor?.name || selected.doctorName || '-'}</div>
+                </div>
+              </div>
 
-              <Table sx={{ mt: 2 }}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Sản phẩm / Thuốc</TableCell>
-                    <TableCell align="center">SL</TableCell>
-                    <TableCell align="right">Đơn giá</TableCell>
-                    <TableCell align="right">Thành tiền</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {(selected.drugs || []).map(d => {
-                    // Dùng drugPrice từ response API (snapshot giá)
-                    const unit = Number(d.drugPrice ?? 0);
-                    const qty = d.quantity ?? 1;
-                    const line = Number(d.lineTotal ?? unit * qty);
-                    return (
-                      <TableRow key={d.id}>
-                        <TableCell>{d.drugName}{d.note ? ` — ${d.note}` : ''}</TableCell>
-                        <TableCell align="center">{qty}</TableCell>
-                        <TableCell align="right">{unit.toLocaleString('vi-VN')} đ</TableCell>
-                        <TableCell align="right">{line.toLocaleString('vi-VN')} đ</TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+              <div className="border border-slate-200/80 rounded-xl overflow-hidden">
+                <Table size="small">
+                  <TableHead sx={{ bgcolor: '#f8fafc' }}>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 600, color: '#475569' }}>Sản phẩm / Thuốc</TableCell>
+                      <TableCell align="center" sx={{ fontWeight: 600, color: '#475569' }}>SL</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600, color: '#475569' }}>Đơn giá</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600, color: '#475569' }}>Thành tiền</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {(selected.drugs || []).map(d => {
+                      const unit = Number(d.drugPrice ?? 0);
+                      const qty = d.quantity ?? 1;
+                      const line = Number(d.lineTotal ?? unit * qty);
+                      return (
+                        <TableRow key={d.id}>
+                          <TableCell>{d.drugName}{d.note ? ` — ${d.note}` : ''}</TableCell>
+                          <TableCell align="center">{qty}</TableCell>
+                          <TableCell align="right">{unit.toLocaleString('vi-VN')} đ</TableCell>
+                          <TableCell align="right">{line.toLocaleString('vi-VN')} đ</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
 
-              <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
-                <Box sx={{ width: { xs: '100%', sm: 360 } }}>
-                  <Grid container>
-                    <Grid item xs={6}><Typography>Tổng</Typography></Grid>
-                    <Grid item xs={6}><Typography align="right">{(selected.totalAmount ?? 0).toLocaleString('vi-VN')} đ</Typography></Grid>
-                    <Grid item xs={6}><Typography>Giảm</Typography></Grid>
-                    <Grid item xs={6}><Typography align="right">{selected.discountPercent != null ? `${selected.discountPercent}%` : ((selected.discountAmount ?? 0) > 0 ? `${(selected.discountAmount ?? 0).toLocaleString('vi-VN')} đ` : '-')}</Typography></Grid>
-                    <Grid item xs={6}><Typography sx={{ fontWeight: 'bold' }}>Thanh toán</Typography></Grid>
-                    <Grid item xs={6}><Typography align="right" sx={{ fontWeight: 'bold' }}>{(selected.finalAmount ?? 0).toLocaleString('vi-VN')} đ</Typography></Grid>
-                  </Grid>
-                </Box>
-              </Box>
-
-              <Divider sx={{ my: 2 }} />
-              <Typography variant="body2"><strong>Ghi chú:</strong> {selected.note || '-'}</Typography>
+              <div className="flex flex-col sm:flex-row justify-between gap-4 pt-1">
+                <div className="text-sm text-slate-600">
+                  <strong className="text-slate-800">Ghi chú:</strong> {selected.note || '-'}
+                </div>
+                <div className="w-full sm:w-64 bg-slate-50/80 border border-slate-200/70 rounded-xl p-3 space-y-1 text-sm">
+                  <div className="flex justify-between text-slate-600">
+                    <span>Tổng:</span>
+                    <span className="tabular-nums font-medium">{(selected.totalAmount ?? 0).toLocaleString('vi-VN')} đ</span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Giảm:</span>
+                    <span className="tabular-nums text-emerald-600 font-medium">{selected.discountPercent != null ? `${selected.discountPercent}%` : ((selected.discountAmount ?? 0) > 0 ? `${(selected.discountAmount ?? 0).toLocaleString('vi-VN')} đ` : '-')}</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-slate-900 pt-1 border-t border-slate-200">
+                    <span>Thanh toán:</span>
+                    <span className="tabular-nums text-blue-600">{(selected.finalAmount ?? 0).toLocaleString('vi-VN')} đ</span>
+                  </div>
+                </div>
+              </div>
             </Box>
           ) : null}
         </DialogContent>
-        <DialogActions>
-          <Button 
-            startIcon={<PrintIcon />} 
+        <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+          <Button
+            startIcon={<PrintIcon />}
             onClick={() => selected && printInvoice(selected)}
             disabled={exportingPdf}
+            sx={{ textTransform: 'none', color: '#475569' }}
           >
             In
           </Button>
-          <Button 
-            startIcon={<PictureAsPdfIcon />} 
-            disabled={exportingPdf} 
+          <Button
+            startIcon={<PictureAsPdfIcon />}
+            disabled={exportingPdf}
             onClick={() => selected && exportInvoicePdf(selected)}
+            variant="contained"
+            sx={{ textTransform: 'none', borderRadius: 2, bgcolor: '#0f172a', '&:hover': { bgcolor: '#1e293b' } }}
           >
-            {exportingPdf ? <CircularProgress size={18} /> : 'Xuất PDF'}
+            {exportingPdf ? <CircularProgress size={18} color="inherit" /> : 'Xuất PDF'}
           </Button>
-          <Button onClick={() => { setViewOpen(false); }}>Đóng</Button>
+          <Button onClick={() => { setViewOpen(false); }} variant="outlined" sx={{ textTransform: 'none', borderRadius: 2 }}>Đóng</Button>
         </DialogActions>
       </Dialog>
 
       {/* Edit dialog */}
-      <Dialog open={editOpen} onClose={() => setEditOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Chỉnh sửa đơn thuốc</DialogTitle>
-        <DialogContent dividers>
+      <Dialog open={editOpen} onClose={() => setEditOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0' } }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>Chỉnh sửa đơn thuốc</DialogTitle>
+        <DialogContent dividers sx={{ borderColor: '#f1f5f9' }}>
           {selected ? (
             <Stack spacing={2} sx={{ mt: 1 }}>
               {/* Display read-only patient/doctor info */}
@@ -900,14 +1070,14 @@ export default function PrescriptionListPage() {
       </Dialog>
 
       {/* Delete confirm */}
-      <Dialog open={deleteConfirmOpen} onClose={() => setDeleteConfirmOpen(false)}>
-        <DialogTitle>Xác nhận xóa</DialogTitle>
+      <Dialog open={deleteConfirmOpen} onClose={() => setDeleteConfirmOpen(false)} PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0', minWidth: 320 } }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>Xác nhận xóa</DialogTitle>
         <DialogContent>
-          <Typography>Bạn có chắc muốn xóa đơn thuốc này?</Typography>
+          <Typography variant="body2" sx={{ color: '#475569' }}>Bạn có chắc muốn xóa đơn thuốc này không?</Typography>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteConfirmOpen(false)}>Hủy</Button>
-          <Button color="error" variant="contained" disabled={deleteLoading} onClick={async () => {
+        <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+          <Button onClick={() => setDeleteConfirmOpen(false)} sx={{ textTransform: 'none', color: '#475569' }}>Hủy</Button>
+          <Button color="error" variant="contained" disabled={deleteLoading} sx={{ textTransform: 'none', borderRadius: 2 }} onClick={async () => {
             if (!selected) return;
             setDeleteLoading(true);
             try {
@@ -925,6 +1095,20 @@ export default function PrescriptionListPage() {
               setDeleteLoading(false);
             }
           }}>Xóa</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Bulk delete confirm */}
+      <Dialog open={bulkDeleteConfirmOpen} onClose={() => setBulkDeleteConfirmOpen(false)} PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0', minWidth: 320 } }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>Xác nhận xóa hàng loạt</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ color: '#475569' }}>
+            Bạn có chắc muốn xóa <strong>{selectionModel.length}</strong> đơn thuốc đã chọn? Hành động này không thể hoàn tác.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+          <Button onClick={() => setBulkDeleteConfirmOpen(false)} sx={{ textTransform: 'none', color: '#475569' }}>Hủy</Button>
+          <Button color="error" variant="contained" disabled={loading} sx={{ textTransform: 'none', borderRadius: 2 }} onClick={confirmBulkDelete}>Xóa</Button>
         </DialogActions>
       </Dialog>
     </div>

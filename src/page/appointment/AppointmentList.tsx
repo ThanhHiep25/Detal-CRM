@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CalendarCheck, Edit3, AlertTriangle, X } from 'lucide-react';
 import {
   Box,
   Card,
@@ -52,7 +53,7 @@ import { useAppointmentsRealtime } from '@/hooks/useAppointmentsRealtime';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { StaticDatePicker } from '@mui/x-date-pickers/StaticDatePicker';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 
 // Helper function to normalize status string for consistency
 const normalizeStatus = (status: string | undefined | null): string => {
@@ -72,6 +73,9 @@ export default function AppointmentList() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [searchBy, setSearchBy] = useState<'all' | 'customer' | 'dentist' | 'time'>('all');
+  const [dentistFilter, setDentistFilter] = useState<string>('');
+  const [branchFilter, setBranchFilter] = useState<string>('');
+  const [sortBy, setSortBy] = useState<'time-asc' | 'time-desc' | 'id-desc' | 'customer-asc'>('time-asc');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -207,7 +211,7 @@ export default function AppointmentList() {
       }
     };
 
-    return items.filter(it => {
+    const list = items.filter(it => {
       // apply range filter (if any)
       if (rangeFilter !== 'all') {
         if (!it.scheduledTime) return false;
@@ -222,6 +226,8 @@ export default function AppointmentList() {
         }
       }
       if (statusFilter && normalizeStatus(it.status) !== statusFilter) return false;
+      if (dentistFilter && String(it.dentistId ?? '') !== dentistFilter && (it.dentistName ?? '') !== dentistFilter) return false;
+      if (branchFilter && String(it.branchId ?? '') !== branchFilter && (it.branchName ?? '') !== branchFilter) return false;
       // If there's no free-text query, normally we return all items.
       // However when searchBy === 'time' we may still want to apply a dateFilter
       // (picker) even when the search input is empty — so don't early-return
@@ -259,7 +265,19 @@ export default function AppointmentList() {
       const hay = `${it.label ?? ''} ${it.customerUsername ?? ''} ${it.customerName ?? ''} ${it.customerEmail ?? ''} ${it.serviceName ?? ''} ${it.dentistName ?? ''} ${it.scheduledTime ?? ''}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [items, search, statusFilter, searchBy, dateFilter, rangeFilter]);
+
+    const getTs = (s?: string) => {
+      if (!s) return 0;
+      const t = new Date(s).getTime();
+      return Number.isNaN(t) ? 0 : t;
+    };
+    return list.slice().sort((a, b) => {
+      if (sortBy === 'time-desc') return getTs(b.scheduledTime) - getTs(a.scheduledTime);
+      if (sortBy === 'id-desc') return (b.id ?? 0) - (a.id ?? 0);
+      if (sortBy === 'customer-asc') return (a.customerName ?? a.customerUsername ?? '').localeCompare(b.customerName ?? b.customerUsername ?? '', 'vi');
+      return getTs(a.scheduledTime) - getTs(b.scheduledTime);
+    });
+  }, [items, search, statusFilter, dentistFilter, branchFilter, sortBy, searchBy, dateFilter, rangeFilter]);
 
   // ticking state to update NEW/blink status as time passes
   const [now, setNow] = useState<number>(() => Date.now());
@@ -460,102 +478,196 @@ export default function AppointmentList() {
   };
 
   return (
-    <div className="p-4 bg-white rounded-xl">
-      <ToastContainer />
-      <CardContent>
-           {/* Header Section */}
-        <div className="bg-gradient-to-r mb-5 from-blue-500 via-indigo-500 to-cyan-500 text-white rounded-2xl shadow-lg p-6 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="uppercase text-xs tracking-[0.2em] opacity-80">Quản lý</p>
-              <Typography variant="h5" fontWeight="bold" className="text-white">Danh sách lịch hẹn</Typography>
-            </div>
+    <div className="w-full space-y-5">
+      {/* Header Section */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 flex-shrink-0">
+            <CalendarCheck className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Danh sách lịch hẹn</h1>
+            <p className="text-slate-500 text-sm mt-0.5">Tra cứu, lọc trạng thái và cập nhật thông tin lịch hẹn</p>
           </div>
         </div>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Tổng lịch hẹn</p>
+          <p className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{items.length}</p>
+        </div>
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Chờ xác nhận</p>
+          <p className="text-2xl font-bold text-amber-600 mt-1 tabular-nums">
+            {items.filter(i => normalizeStatus(i.status) === 'PENDING').length}
+          </p>
+        </div>
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Đã xác nhận</p>
+          <p className="text-2xl font-bold text-blue-600 mt-1 tabular-nums">
+            {items.filter(i => normalizeStatus(i.status) === 'CONFIRMED').length}
+          </p>
+        </div>
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Hoàn thành</p>
+          <p className="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">
+            {items.filter(i => { const s = normalizeStatus(i.status); return s === 'COMPLETE' || s === 'COMPLETED'; }).length}
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm p-4 space-y-3.5">
         {/* CSS for pulse animation used by new rows (first 1 minute) */}
         <style>{`@keyframes pulseGreen { 0% { box-shadow: 0 0 0 0 rgba(76,175,80,0); } 50% { box-shadow: 0 0 10px 6px rgba(76,175,80,0.10); } 100% { box-shadow: 0 0 0 0 rgba(76,175,80,0); } }`}</style>
 
-        <Paper variant="outlined" sx={{ p: 1, mb: 2, border: { xs: '1px solid rgba(0,0,0,0.08)', sm: 'none' } }}>
-          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 2, alignItems: { xs: 'stretch', sm: 'center' } }}>
-            <Box sx={{ display: 'flex', gap: 2, flex: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-              <TextField sx={{ width: { xs: '100%', sm: 320 } }} size="small" placeholder="Tìm kiếm..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
-              <FormControl size="small" sx={{ minWidth: 140, width: { xs: '48%', sm: 140 } }}>
-                <InputLabel>Search by</InputLabel>
-                <Select size="small" label="Search by" value={searchBy} onChange={(e) => { setSearchBy(e.target.value as 'all' | 'customer' | 'dentist' | 'time'); setPage(0); }}>
-                  <MenuItem value="all">Tất cả</MenuItem>
-                  <MenuItem value="customer">Khách hàng</MenuItem>
-                  <MenuItem value="dentist">Nha sĩ</MenuItem>
-                  <MenuItem value="time">Thời gian</MenuItem>
-                </Select>
-              </FormControl>
-              <FormControl size="small" sx={{ minWidth: 160, width: { xs: '48%', sm: 160 } }}>
-                <InputLabel>Trạng thái</InputLabel>
-                <Select value={statusFilter} label="Trạng thái" onChange={(e) => { setStatusFilter(e.target.value as string); setPage(0); }}>
-                  <MenuItem value="">Tất cả</MenuItem>
-                  <MenuItem value="PENDING">PENDING</MenuItem>
-                  <MenuItem value="CONFIRMED">CONFIRMED</MenuItem>
-                  <MenuItem value="COMPLETED">COMPLETED</MenuItem>
-                  <MenuItem value="CANCELLED">CANCELLED</MenuItem>
-                </Select>
-              </FormControl>
-            </Box>
-            {/* second row: date picker, quick filters and realtime chip */}
-            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: { xs: 1, sm: 0 }, flexWrap: 'wrap', ml: { xs: 0, sm: 'auto' } }}>
-              {/* Date filter button (visible when searching by time) */}
-              {searchBy === 'time' && (
-                <>
-                  <Button sx={{ width: { xs: '100%', sm: 'auto' } }} size="small" variant={dateFilter ? 'contained' : 'outlined'} startIcon={<CalendarTodayIcon />} onClick={(e) => setPickerAnchor(e.currentTarget)}>
-                    {dateFilter ?? 'Chọn ngày'}
-                  </Button>
-                  <Popover
-                    open={Boolean(pickerAnchor)}
-                    anchorEl={pickerAnchor}
-                    onClose={() => setPickerAnchor(null)}
-                    anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-                  >
-                    <Box sx={{ p: 1 }}>
-                      <LocalizationProvider dateAdapter={AdapterDateFns}>
-                        <StaticDatePicker
-                          displayStaticWrapperAs="desktop"
-                          value={pickerValue ?? (dateFilter ? new Date(dateFilter) : new Date())}
-                          onChange={(newVal) => {
-                            if (!newVal) return;
-                            const dateObj = newVal instanceof Date ? newVal : newVal.toDate();
-                            const yyyy = dateObj.getFullYear();
-                            const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
-                            const dd = String(dateObj.getDate()).padStart(2, '0');
-                            const str = `${yyyy}-${mm}-${dd}`;
-                            setDateFilter(str);
-                            setPickerValue(dateObj);
-                            setPickerAnchor(null);
-                          }}
-                        />
-                      </LocalizationProvider>
-                      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
-                        <Button size="small" onClick={() => { setDateFilter(null); setPickerValue(null); setPickerAnchor(null); }}>Xóa</Button>
-                      </Box>
-                    </Box>
-                  </Popover>
-                </>
-              )}
-              {/* Quick range filters: All / Today / Week / Month (ToggleButtonGroup for cleaner look) */}
-              <ToggleButtonGroup
-                size="small"
-                value={rangeFilter}
-                exclusive
-                onChange={(_, v) => { if (v) { setRangeFilter(v); setDateFilter(null); setPickerValue(null); } }}
-                sx={{ display: 'flex', gap: 1, alignItems: 'center', overflowX: 'auto', px: 0.5 }}
+        {/* Hàng 1: Tìm kiếm + Lọc nhanh + Đặt lại + Realtime */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <TextField
+            sx={{ flex: 1, minWidth: 220, '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}
+            size="small"
+            placeholder="Tìm kiếm khách hàng, dịch vụ, bác sĩ..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+          />
+          {searchBy === 'time' && (
+            <>
+              <Button size="small" variant={dateFilter ? 'contained' : 'outlined'} startIcon={<CalendarTodayIcon />} onClick={(e) => setPickerAnchor(e.currentTarget)} sx={{ textTransform: 'none', borderRadius: '10px' }}>
+                {dateFilter ?? 'Chọn ngày'}
+              </Button>
+              <Popover
+                open={Boolean(pickerAnchor)}
+                anchorEl={pickerAnchor}
+                onClose={() => setPickerAnchor(null)}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
               >
-                <ToggleButton value="all" sx={{ '&.Mui-selected': { bgcolor: 'primary.main', color: '#fff' } }}>Tất cả</ToggleButton>
-                <ToggleButton value="today" sx={{ '&.Mui-selected': { bgcolor: 'primary.main', color: '#fff' } }}>Hôm nay</ToggleButton>
-                <ToggleButton value="week" sx={{ '&.Mui-selected': { bgcolor: 'primary.main', color: '#fff' } }}>Tuần này</ToggleButton>
-                <ToggleButton value="month" sx={{ '&.Mui-selected': { bgcolor: 'primary.main', color: '#fff' } }}>Tháng này</ToggleButton>
-              </ToggleButtonGroup>
-              {/* Realtime connection status */}
-              <Chip label={connected ? 'Realtime: ON' : 'Realtime: OFF'} color={connected ? 'success' : 'default'} size="small" sx={{ ml: 0.5 }} />
-            </Box>
-          </Box>
-        </Paper>
+                <Box sx={{ p: 1 }}>
+                  <LocalizationProvider dateAdapter={AdapterDateFns}>
+                    <StaticDatePicker
+                      displayStaticWrapperAs="desktop"
+                      value={pickerValue ?? (dateFilter ? new Date(dateFilter) : new Date())}
+                      onChange={(newVal) => {
+                        if (!newVal) return;
+                        const dateObj = newVal instanceof Date ? newVal : newVal.toDate();
+                        const yyyy = dateObj.getFullYear();
+                        const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+                        const dd = String(dateObj.getDate()).padStart(2, '0');
+                        const str = `${yyyy}-${mm}-${dd}`;
+                        setDateFilter(str);
+                        setPickerValue(dateObj);
+                        setPickerAnchor(null);
+                      }}
+                    />
+                  </LocalizationProvider>
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
+                    <Button size="small" onClick={() => { setDateFilter(null); setPickerValue(null); setPickerAnchor(null); }}>Xóa</Button>
+                  </Box>
+                </Box>
+              </Popover>
+            </>
+          )}
+          <ToggleButtonGroup
+            size="small"
+            value={rangeFilter}
+            exclusive
+            onChange={(_, v) => { if (v) { setRangeFilter(v); setDateFilter(null); setPickerValue(null); } }}
+            sx={{
+              display: 'flex',
+              gap: 0.5,
+              alignItems: 'center',
+              overflowX: 'auto',
+              '& .MuiToggleButton-root': {
+                textTransform: 'none',
+                borderRadius: '10px',
+                border: '1px solid #e2e8f0',
+                px: 1.5,
+                fontSize: '0.8rem',
+                fontWeight: 500,
+                color: '#475569',
+                '&.Mui-selected': {
+                  bgcolor: '#0f172a',
+                  color: '#fff',
+                  borderColor: '#0f172a',
+                  '&:hover': { bgcolor: '#1e293b' }
+                }
+              }
+            }}
+          >
+            <ToggleButton value="all">Tất cả</ToggleButton>
+            <ToggleButton value="today">Hôm nay</ToggleButton>
+            <ToggleButton value="week">Tuần này</ToggleButton>
+            <ToggleButton value="month">Tháng này</ToggleButton>
+          </ToggleButtonGroup>
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => {
+              setSearch('');
+              setSearchBy('all');
+              setStatusFilter('');
+              setDentistFilter('');
+              setBranchFilter('');
+              setSortBy('time-asc');
+              setRangeFilter('all');
+              setDateFilter(null);
+              setPickerValue(null);
+              setPage(0);
+            }}
+            sx={{ textTransform: 'none', borderRadius: '10px', borderColor: '#e2e8f0', color: '#475569', py: 0.85 }}
+          >
+            Đặt lại
+          </Button>
+          <Chip label={connected ? 'Realtime: ON' : 'Realtime: OFF'} color={connected ? 'success' : 'default'} size="small" />
+        </div>
+
+        {/* Hàng 2: Bộ lọc chi tiết đều nhau */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-3 border-t border-slate-100">
+          <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
+            <InputLabel>Tìm theo</InputLabel>
+            <Select size="small" label="Tìm theo" value={searchBy} onChange={(e) => { setSearchBy(e.target.value as 'all' | 'customer' | 'dentist' | 'time'); setPage(0); }}>
+              <MenuItem value="all">Tất cả</MenuItem>
+              <MenuItem value="customer">Khách hàng</MenuItem>
+              <MenuItem value="dentist">Nha sĩ</MenuItem>
+              <MenuItem value="time">Thời gian</MenuItem>
+            </Select>
+          </FormControl>
+          <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
+            <InputLabel>Trạng thái</InputLabel>
+            <Select value={statusFilter} label="Trạng thái" onChange={(e) => { setStatusFilter(e.target.value as string); setPage(0); }}>
+              <MenuItem value="">Tất cả trạng thái</MenuItem>
+              <MenuItem value="PENDING">Chờ xác nhận</MenuItem>
+              <MenuItem value="CONFIRMED">Đã xác nhận</MenuItem>
+              <MenuItem value="COMPLETE">Hoàn thành</MenuItem>
+              <MenuItem value="CANCELLED">Đã hủy</MenuItem>
+            </Select>
+          </FormControl>
+          <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
+            <InputLabel>Bác sĩ</InputLabel>
+            <Select value={dentistFilter} label="Bác sĩ" onChange={(e) => { setDentistFilter(e.target.value as string); setPage(0); }}>
+              <MenuItem value="">Tất cả bác sĩ</MenuItem>
+              {dentists.map(d => <MenuItem key={d.id} value={String(d.id)}>{d.name}</MenuItem>)}
+            </Select>
+          </FormControl>
+          <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
+            <InputLabel>Chi nhánh</InputLabel>
+            <Select value={branchFilter} label="Chi nhánh" onChange={(e) => { setBranchFilter(e.target.value as string); setPage(0); }}>
+              <MenuItem value="">Tất cả chi nhánh</MenuItem>
+              {branches.map(b => <MenuItem key={b.id} value={b.name}>{b.name}</MenuItem>)}
+            </Select>
+          </FormControl>
+          <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
+            <InputLabel>Sắp xếp</InputLabel>
+            <Select value={sortBy} label="Sắp xếp" onChange={(e) => { setSortBy(e.target.value as typeof sortBy); setPage(0); }}>
+              <MenuItem value="time-asc">Thời gian sớm → muộn</MenuItem>
+              <MenuItem value="time-desc">Thời gian muộn → sớm</MenuItem>
+              <MenuItem value="id-desc">Mới nhất → cũ</MenuItem>
+              <MenuItem value="customer-asc">Khách hàng (A-Z)</MenuItem>
+            </Select>
+          </FormControl>
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
 
         {filtered.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
@@ -578,9 +690,21 @@ export default function AppointmentList() {
                       <Box>
                         {(() => {
                           const ns = normalizeStatus(it.status);
-                          const s = ns.toLowerCase();
-                          const colorVar: 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' = s === 'confirmed' ? 'success' : s === 'pending' ? 'warning' : s === 'cancelled' ? 'default' : 'info';
-                          return <Chip label={ns} size="small" color={colorVar} />;
+                          const cls = ns === 'CONFIRMED'
+                            ? 'bg-blue-50 text-blue-700 border-blue-100'
+                            : ns === 'PENDING'
+                              ? 'bg-amber-50 text-amber-700 border-amber-100'
+                              : ns === 'CANCELLED'
+                                ? 'bg-rose-50 text-rose-700 border-rose-100'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-100';
+                          const dot = ns === 'CONFIRMED' ? 'bg-blue-500' : ns === 'PENDING' ? 'bg-amber-500' : ns === 'CANCELLED' ? 'bg-rose-500' : 'bg-emerald-500';
+                          const label = ns === 'CONFIRMED' ? 'Đã xác nhận' : ns === 'PENDING' ? 'Chờ xác nhận' : ns === 'CANCELLED' ? 'Đã hủy' : 'Hoàn thành';
+                          return (
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${cls}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+                              {label}
+                            </span>
+                          );
                         })()}
                       </Box>
                     </Stack>
@@ -622,21 +746,21 @@ export default function AppointmentList() {
               ))}
             </Box>
           ) : (
-            <Box sx={{ width: '100%', overflowX: 'auto' }}>
-              <TableContainer sx={{ minWidth: 800 }}>
-                <Table size="small">
+            <Box sx={{ width: '100%', overflowX: 'auto' }} className="border border-slate-200/80 rounded-xl overflow-hidden">
+              <TableContainer sx={{ width: '100%' }}>
+                <Table sx={{ '& td, & th': { py: 1.75, px: 2, borderColor: '#f1f5f9' } }}>
                   <TableHead>
-                    <TableRow>
-                      <TableCell>ID</TableCell>
-                      <TableCell>Label</TableCell>
-                      <TableCell>Khách hàng</TableCell>
-                      <TableCell>Dịch vụ</TableCell>
-                      <TableCell>Bác sĩ</TableCell>
-                      <TableCell>Phụ tá</TableCell>
-                      <TableCell>Chi nhánh</TableCell>
-                      <TableCell>Thời gian</TableCell>
-                      <TableCell>Trạng thái</TableCell>
-                      <TableCell align="right">Hành động</TableCell>
+                    <TableRow sx={{ backgroundColor: '#f8fafc' }}>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Mã</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Nhãn</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Khách hàng</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Dịch vụ</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Bác sĩ</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Phụ tá</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Chi nhánh</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Thời gian</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Trạng thái</TableCell>
+                      <TableCell align="right" sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Hành động</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -645,6 +769,17 @@ export default function AppointmentList() {
                       const ageMs = Number.isFinite(createdTs) ? now - createdTs : Infinity;
                       const isNew = Number.isFinite(createdTs) && ageMs <= 5 * 60 * 1000; // 5 minutes
                       const isBlinking = Number.isFinite(createdTs) && ageMs <= 1 * 60 * 1000; // 1 minute
+                      const cname = it.customerUsername ?? it.customerName ?? it.customerEmail ?? '-';
+                      const ns = normalizeStatus(it.status);
+                      const statusCls = ns === 'CONFIRMED'
+                        ? 'bg-blue-50 text-blue-700 border-blue-100'
+                        : ns === 'PENDING'
+                          ? 'bg-amber-50 text-amber-700 border-amber-100'
+                          : ns === 'CANCELLED'
+                            ? 'bg-rose-50 text-rose-700 border-rose-100'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-100';
+                      const statusDot = ns === 'CONFIRMED' ? 'bg-blue-500' : ns === 'PENDING' ? 'bg-amber-500' : ns === 'CANCELLED' ? 'bg-rose-500' : 'bg-emerald-500';
+                      const statusLabel = ns === 'CONFIRMED' ? 'Đã xác nhận' : ns === 'PENDING' ? 'Chờ xác nhận' : ns === 'CANCELLED' ? 'Đã hủy' : 'Hoàn thành';
 
                       return (
                         <TableRow
@@ -653,51 +788,56 @@ export default function AppointmentList() {
                           onClick={() => openDetailView(it)}
                           sx={{
                             cursor: 'pointer',
+                            '&:hover': { backgroundColor: '#f8fafc' },
                             ...(isBlinking ? {
                               animation: 'pulseGreen 1s infinite',
                               borderRadius: 1,
                             } : {}),
                           }}
                         >
-                          <TableCell>{it.id}</TableCell>
+                          <TableCell sx={{ color: '#64748b', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>#{it.id}</TableCell>
                           <TableCell>
                             <Stack direction="row" spacing={1} alignItems="center">
-                              <Typography variant="body2" sx={{ fontWeight: 600 }}>{it.label || ''}</Typography>
-                              {isNew ? <Chip label="NEW" color="secondary" size="small" /> : null}
+                              {it.label ? (
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 whitespace-nowrap">
+                                  {it.label}
+                                </span>
+                              ) : <span className="text-slate-400">-</span>}
+                              {isNew ? <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-100">Mới</span> : null}
                             </Stack>
                           </TableCell>
                           <TableCell>
-                            <Stack direction="row" spacing={1} alignItems="center">
-                              <Avatar sx={{ width: 32, height: 32, fontSize: 13 }}>{(it.customerUsername || it.customerName || it.customerEmail || '').charAt(0).toUpperCase()}</Avatar>
-                              <Box>
-                                <Typography variant="body2">{it.customerUsername ?? it.customerName ?? it.customerEmail ?? ''}</Typography>
-                                <Typography variant="caption" color="text.secondary">{it.customerEmail ?? ''}</Typography>
-                              </Box>
-                            </Stack>
+                            <div className="flex items-center gap-2.5">
+                              <span className="w-8 h-8 rounded-full bg-teal-50 border border-teal-100 text-teal-700 flex items-center justify-center text-xs font-semibold flex-shrink-0">
+                                {cname.charAt(0).toUpperCase()}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-medium text-slate-900 text-sm whitespace-nowrap">{cname}</div>
+                                {it.customerEmail && <div className="text-xs text-slate-500 truncate max-w-[160px]">{it.customerEmail}</div>}
+                              </div>
+                            </div>
                           </TableCell>
                           <TableCell>
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>{it.serviceName ?? it.serviceId ?? ''}</Typography>
-                            {it.estimatedMinutes ? <Typography variant="caption" color="text.secondary">{it.estimatedMinutes} phút</Typography> : null}
+                            <div className="font-medium text-slate-800 text-sm whitespace-nowrap">{it.serviceName ?? it.serviceId ?? '-'}</div>
+                            {it.estimatedMinutes ? <div className="text-xs text-slate-500 tabular-nums">{it.estimatedMinutes} phút</div> : null}
                           </TableCell>
+                          <TableCell sx={{ color: '#334155', whiteSpace: 'nowrap' }}>{it.dentistName ?? it.dentistId ?? '-'}</TableCell>
+                          <TableCell sx={{ color: '#64748b', whiteSpace: 'nowrap' }}>{it.assistantName ?? it.assistantId ?? '-'}</TableCell>
                           <TableCell>
-                            <Typography variant="body2">{it.dentistName ?? it.dentistId ?? ''}</Typography>
+                            {it.branchName ? (
+                              <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 whitespace-nowrap">
+                                {it.branchName}
+                              </span>
+                            ) : <span className="text-slate-400">-</span>}
                           </TableCell>
-                          <TableCell>
-                            <Typography variant="body2">{it.assistantName ?? it.assistantId ?? ''}</Typography>
+                          <TableCell sx={{ color: '#475569', fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                            {it.scheduledTime ? new Date(it.scheduledTime).toLocaleString('vi-VN') : '-'}
                           </TableCell>
-                          <TableCell>
-                            <Typography variant="body2">{it.branchName ?? it.branchId ?? ''}</Typography>
-                          </TableCell>
-                          <TableCell>
-                            <Typography variant="body2">{it.scheduledTime ? new Date(it.scheduledTime).toLocaleString() : ''}</Typography>
-                          </TableCell>
-                          <TableCell>
-                            {(() => {
-                              const normalized = normalizeStatus(it.status);
-                              const s = normalized.toLowerCase();
-                              const colorVar: 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' = s === 'confirmed' ? 'success' : s === 'pending' ? 'warning' : s === 'cancelled' ? 'default' : 'info';
-                              return <Chip size="small" label={normalized} color={colorVar} />;
-                            })()}
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${statusCls}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${statusDot}`} />
+                              {statusLabel}
+                            </span>
                           </TableCell>
                           <TableCell align="right">
                             <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
@@ -765,11 +905,42 @@ export default function AppointmentList() {
           rowsPerPageOptions={[5, 10, 20, 50]}
         />
 
-        <Dialog open={editOpen} onClose={closeEdit} fullWidth maxWidth="sm">
-          <DialogTitle>Chỉnh sửa lịch hẹn</DialogTitle>
-          <DialogContent>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-              <FormControl size="small">
+        <Dialog
+          open={editOpen}
+          onClose={closeEdit}
+          fullWidth
+          maxWidth="md"
+          PaperProps={{
+            sx: {
+              borderRadius: '16px',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 20px 40px -12px rgba(15, 23, 42, 0.18)',
+              overflow: 'hidden',
+            },
+          }}
+        >
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-white">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+                <Edit3 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900">Chỉnh sửa lịch hẹn</h3>
+                <p className="text-xs text-slate-500">Cập nhật bác sĩ, dịch vụ, thời gian và trạng thái lịch hẹn</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={closeEdit}
+              aria-label="Đóng"
+              className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <DialogContent sx={{ p: 3, backgroundColor: '#fff' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
                 <InputLabel>Bác sĩ</InputLabel>
                 <Select size="small" label="Bác sĩ" value={editDentistId ?? ''} onChange={(e) => setEditDentistId(Number(e.target.value) || undefined)}>
                   <MenuItem value="">(Không chọn)</MenuItem>
@@ -777,7 +948,7 @@ export default function AppointmentList() {
                 </Select>
               </FormControl>
 
-              <FormControl size="small">
+              <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
                 <InputLabel>Chi nhánh</InputLabel>
                 <Select size="small" label="Chi nhánh" value={editBranchId ?? ''} onChange={(e) => setEditBranchId(Number(e.target.value) || undefined)}>
                   <MenuItem value="">(Không chọn)</MenuItem>
@@ -785,7 +956,7 @@ export default function AppointmentList() {
                 </Select>
               </FormControl>
 
-              <FormControl size="small">
+              <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
                 <InputLabel>Dịch vụ</InputLabel>
                 <Select size="small" label="Dịch vụ" value={editServiceId ?? ''} onChange={(e) => setEditServiceId(Number(e.target.value) || undefined)}>
                   <MenuItem value="">(Không chọn)</MenuItem>
@@ -793,7 +964,7 @@ export default function AppointmentList() {
                 </Select>
               </FormControl>
 
-              <FormControl size="small">
+              <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
                 <InputLabel>Phụ tá</InputLabel>
                 <Select size="small" label="Phụ tá" value={editAssistantId ?? ''} onChange={(e) => setEditAssistantId(Number(e.target.value) || undefined)}>
                   <MenuItem value="">(Không chọn)</MenuItem>
@@ -801,9 +972,17 @@ export default function AppointmentList() {
                 </Select>
               </FormControl>
 
-              <TextField label="Thời lượng (phút)" type="number" value={editEstimatedMinutes ?? ''} onChange={(e) => setEditEstimatedMinutes(e.target.value ? Number(e.target.value) : undefined)} />
+              <TextField
+                size="small"
+                fullWidth
+                label="Thời lượng (phút)"
+                type="number"
+                value={editEstimatedMinutes ?? ''}
+                onChange={(e) => setEditEstimatedMinutes(e.target.value ? Number(e.target.value) : undefined)}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}
+              />
 
-              <FormControl size="small">
+              <FormControl size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
                 <InputLabel>Trạng thái</InputLabel>
                 <Select size="small" label="Trạng thái" value={editStatus ?? ''} onChange={(e) => setEditStatus(e.target.value as string)}>
                   <MenuItem value="">(Không thay đổi)</MenuItem>
@@ -814,170 +993,259 @@ export default function AppointmentList() {
                 </Select>
               </FormControl>
 
-              <TextField label="Ghi chú" multiline rows={3} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
-              <TextField label="Ngày/giờ" type="datetime-local" value={editTime} onChange={(e) => setEditTime(e.target.value)} InputLabelProps={{ shrink: true }} />
-            </Box>
+              <div className="sm:col-span-2">
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Ngày/giờ"
+                  type="datetime-local"
+                  value={editTime}
+                  onChange={(e) => setEditTime(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Ghi chú"
+                  multiline
+                  rows={3}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}
+                />
+              </div>
+            </div>
           </DialogContent>
-          <DialogActions>
-            <Button onClick={closeEdit} disabled={editLoading}>Hủy</Button>
-            <Button variant="contained" onClick={handleSaveEdit} disabled={editLoading}>
-              {editLoading ? <CircularProgress size={20} sx={{ mr: 1 }} /> : null}
-              Lưu
-            </Button>
-          </DialogActions>
-        </Dialog>
-        <Dialog open={cancelConfirmOpen} onClose={() => setCancelConfirmOpen(false)}>
-          <DialogTitle sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Box sx={{ fontSize: 24 }}>⚠️</Box>
-            <Typography variant="h6" sx={{ fontWeight: 700, color: 'white' }}>Xác nhận hủy</Typography>
-          </DialogTitle>
-          <DialogContent sx={{ mt: 2, bgcolor: 'rgba(0,0,0,0.01)' }}>
-            <Box sx={{ p: 2, bgcolor: '#fef2f2', borderRadius: 1, border: '1px solid #fee2e2' }}>
-              <Typography>Bạn có chắc muốn hủy lịch hẹn này?</Typography>
-            </Box>
-          </DialogContent>
-          <DialogActions sx={{ p: 2, gap: 1 }}>
-            <Button onClick={() => setCancelConfirmOpen(false)} disabled={cancelLoading}>Không</Button>
-            <Button variant="contained" color="error" onClick={doCancel} disabled={cancelLoading}>
-              {cancelLoading ? <CircularProgress size={20} sx={{ mr: 1 }} /> : null}
+          <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-slate-100 bg-slate-50/60">
+            <Button
+              onClick={closeEdit}
+              disabled={editLoading}
+              variant="outlined"
+              sx={{ textTransform: 'none', borderRadius: '10px', borderColor: '#e2e8f0', color: '#475569' }}
+            >
               Hủy
             </Button>
-          </DialogActions>
+            <Button
+              variant="contained"
+              disableElevation
+              onClick={handleSaveEdit}
+              disabled={editLoading}
+              sx={{ textTransform: 'none', borderRadius: '10px', backgroundColor: '#0f172a', '&:hover': { backgroundColor: '#1e293b' }, fontWeight: 600, px: 3 }}
+            >
+              {editLoading ? <CircularProgress size={18} sx={{ mr: 1, color: '#fff' }} /> : null}
+              Lưu thay đổi
+            </Button>
+          </div>
+        </Dialog>
+
+        <Dialog
+          open={cancelConfirmOpen}
+          onClose={() => setCancelConfirmOpen(false)}
+          PaperProps={{
+            sx: {
+              borderRadius: '16px',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 20px 40px -12px rgba(15, 23, 42, 0.18)',
+              overflow: 'hidden',
+            },
+          }}
+        >
+          <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100 bg-white">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 flex-shrink-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Xác nhận hủy lịch hẹn</h3>
+              <p className="text-xs text-slate-500">Thao tác này sẽ chuyển trạng thái lịch hẹn sang CANCELLED</p>
+            </div>
+          </div>
+          <DialogContent sx={{ p: 3, backgroundColor: '#fff' }}>
+            <div className="p-3.5 bg-rose-50/70 rounded-xl border border-rose-100 text-sm text-rose-800">
+              Bạn có chắc chắn muốn hủy lịch hẹn này không?
+            </div>
+          </DialogContent>
+          <div className="flex justify-end gap-2 px-6 py-3.5 border-t border-slate-100 bg-slate-50/60">
+            <Button onClick={() => setCancelConfirmOpen(false)} disabled={cancelLoading} variant="outlined" sx={{ textTransform: 'none', borderRadius: '10px', borderColor: '#e2e8f0', color: '#475569' }}>Không</Button>
+            <Button variant="contained" disableElevation color="error" onClick={doCancel} disabled={cancelLoading} sx={{ textTransform: 'none', borderRadius: '10px', fontWeight: 600 }}>
+              {cancelLoading ? <CircularProgress size={18} sx={{ mr: 1, color: '#fff' }} /> : null}
+              Xác nhận hủy
+            </Button>
+          </div>
         </Dialog>
 
         {/* Detail view dialog (read-only) */}
-        <Dialog open={detailOpen} onClose={closeDetailView} fullWidth maxWidth="md">
-          <DialogTitle sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Avatar sx={{ bgcolor: 'rgba(255,255,255,0.3)', width: 56, height: 56, fontWeight: 700, color: 'white' }}>{(detailItem?.customerUsername || detailItem?.customerName || detailItem?.customerEmail || '-').charAt(0).toUpperCase()}</Avatar>
-              <Box>
-                <Typography variant="h6" sx={{ fontWeight: 700, color: 'white' }}>{detailItem?.label ?? 'Lịch hẹn'}</Typography>
-                <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.9)' }}>{detailItem?.customerName ?? detailItem?.customerUsername ?? '-'}</Typography>
-              </Box>
-            </Box>
-          </DialogTitle>
-          <DialogContent dividers sx={{ bgcolor: 'rgba(0,0,0,0.01)' }}>
-            <Grid container spacing={3} sx={{ mt: 1 }}>
-              <Grid item xs={12} md={6}>
-                <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 700, color: '#667eea' }}>Thông tin khách hàng</Typography>
-                <Stack spacing={1.5}>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Tên khách hàng</Typography>
-                    <Typography variant="body2">{detailItem?.customerName ?? detailItem?.customerUsername ?? '-'}</Typography>
-                  </Box>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Email</Typography>
-                    <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>{detailItem?.customerEmail ?? '-'}</Typography>
-                  </Box>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Tên lịch hẹn</Typography>
-                    <Typography variant="body2">{detailItem?.label ?? '-'}</Typography>
-                  </Box>
-                </Stack>
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 700, color: '#667eea' }}>Thông tin dịch vụ</Typography>
-                <Stack spacing={1.5}>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Dịch vụ</Typography>
-                    <Typography variant="body2">{detailItem?.serviceName ?? detailItem?.serviceId ?? '-'}</Typography>
-                  </Box>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Thời lượng dịch vụ</Typography>
-                    <Typography variant="body2">
-                      {detailItem?.serviceDurationMinutes 
-                        ? `${detailItem.serviceDurationMinutes} phút` 
-                        : detailItem?.serviceDuration 
-                          ? `${detailItem.serviceDuration} phút` 
-                          : detailItem?.estimatedMinutes 
-                            ? `${detailItem.estimatedMinutes} phút` 
+        <Dialog
+          open={detailOpen}
+          onClose={closeDetailView}
+          fullWidth
+          maxWidth="md"
+          PaperProps={{
+            sx: {
+              borderRadius: '16px',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 20px 40px -12px rgba(15, 23, 42, 0.18)',
+              overflow: 'hidden',
+            },
+          }}
+        >
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-white">
+            <div className="flex items-center gap-3">
+              <Avatar sx={{ bgcolor: '#eff6ff', color: '#2563eb', border: '1px solid #dbeafe', width: 44, height: 44, fontWeight: 700 }}>
+                {(detailItem?.customerUsername || detailItem?.customerName || detailItem?.customerEmail || '-').charAt(0).toUpperCase()}
+              </Avatar>
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900">{detailItem?.label ?? 'Chi tiết lịch hẹn'}</h3>
+                <p className="text-xs text-slate-500">{detailItem?.customerName ?? detailItem?.customerUsername ?? '-'}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={closeDetailView}
+              aria-label="Đóng"
+              className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <DialogContent dividers sx={{ bgcolor: '#f8fafc', borderColor: '#f1f5f9', p: 3 }}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Thông tin khách hàng */}
+              <div className="bg-white border border-slate-200/80 rounded-xl p-4 space-y-3">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Thông tin khách hàng</div>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                    <span className="text-slate-500">Khách hàng</span>
+                    <span className="font-semibold text-slate-900 text-right">{detailItem?.customerName ?? detailItem?.customerUsername ?? '-'}</span>
+                  </div>
+                  <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                    <span className="text-slate-500">Email</span>
+                    <span className="text-slate-700 text-right break-all">{detailItem?.customerEmail ?? '-'}</span>
+                  </div>
+                  <div className="flex justify-between gap-2 py-1">
+                    <span className="text-slate-500">Nhãn lịch hẹn</span>
+                    <span className="font-medium text-slate-800 text-right">{detailItem?.label ?? '-'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Thông tin dịch vụ */}
+              <div className="bg-white border border-slate-200/80 rounded-xl p-4 space-y-3">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Dịch vụ & Chi phí</div>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                    <span className="text-slate-500">Dịch vụ</span>
+                    <span className="font-semibold text-slate-900 text-right">{detailItem?.serviceName ?? detailItem?.serviceId ?? '-'}</span>
+                  </div>
+                  <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                    <span className="text-slate-500">Thời lượng</span>
+                    <span className="text-slate-700 tabular-nums text-right">
+                      {detailItem?.serviceDurationMinutes
+                        ? `${detailItem.serviceDurationMinutes} phút`
+                        : detailItem?.serviceDuration
+                          ? `${detailItem.serviceDuration} phút`
+                          : detailItem?.estimatedMinutes
+                            ? `${detailItem.estimatedMinutes} phút`
                             : '-'}
-                    </Typography>
-                  </Box>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Giá dịch vụ</Typography>
-                    <Typography variant="body2">
-                      {detailItem?.servicePrice 
-                        ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(detailItem.servicePrice) 
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                    <span className="text-slate-500">Giá gốc</span>
+                    <span className="text-slate-700 tabular-nums text-right">
+                      {detailItem?.servicePrice
+                        ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(detailItem.servicePrice)
                         : '-'}
-                    </Typography>
-                  </Box>
-                  {detailItem?.serviceDiscountPercent && detailItem.serviceDiscountPercent > 0 && (
-                    <Box sx={{ p: 1.5, bgcolor: '#fef3c7', borderRadius: 1, border: '1px solid #fcd34d' }}>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Giảm giá</Typography>
-                      <Typography variant="body2" sx={{ color: '#d97706', fontWeight: 600 }}>
-                        {detailItem.serviceDiscountPercent}%
-                      </Typography>
-                    </Box>
-                  )}
-                  <Box sx={{ p: 1.5, bgcolor: detailItem?.serviceTotalPrice ? '#ecfdf5' : 'white', borderRadius: 1, border: detailItem?.serviceTotalPrice ? '1px solid #10b981' : '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Tổng tiền</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: detailItem?.serviceTotalPrice ? 700 : 400, color: detailItem?.serviceTotalPrice ? '#059669' : 'inherit' }}>
-                      {detailItem?.serviceTotalPrice 
-                        ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(detailItem.serviceTotalPrice) 
-                        : detailItem?.servicePrice 
-                          ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(detailItem.servicePrice) 
+                    </span>
+                  </div>
+                  {detailItem?.serviceDiscountPercent && detailItem.serviceDiscountPercent > 0 ? (
+                    <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                      <span className="text-slate-500">Giảm giá</span>
+                      <span className="text-amber-600 font-semibold tabular-nums">{detailItem.serviceDiscountPercent}%</span>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between gap-2 py-1">
+                    <span className="font-medium text-slate-700">Tổng thanh toán</span>
+                    <span className="font-bold text-emerald-600 tabular-nums text-right">
+                      {detailItem?.serviceTotalPrice
+                        ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(detailItem.serviceTotalPrice)
+                        : detailItem?.servicePrice
+                          ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(detailItem.servicePrice)
                           : '-'}
-                    </Typography>
-                  </Box>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Chi nhánh</Typography>
-                    <Typography variant="body2">{detailItem?.branchName ?? detailItem?.branchId ?? '-'}</Typography>
-                  </Box>
-                </Stack>
-              </Grid>
+                    </span>
+                  </div>
+                </div>
+              </div>
 
-              <Grid item xs={12} md={6}>
-                <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 700, color: '#667eea' }}>Nhân viên</Typography>
-                <Stack spacing={1.5}>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Bác sĩ</Typography>
-                    <Typography variant="body2">{detailItem?.dentistName ?? detailItem?.dentistId ?? '-'}</Typography>
-                  </Box>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Phụ tá</Typography>
-                    <Typography variant="body2">{detailItem?.assistantName ?? detailItem?.assistantId ?? '-'}</Typography>
-                  </Box>
-                </Stack>
-              </Grid>
+              {/* Nhân viên & Chi nhánh */}
+              <div className="bg-white border border-slate-200/80 rounded-xl p-4 space-y-3">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Nhân viên & Cơ sở</div>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                    <span className="text-slate-500">Bác sĩ</span>
+                    <span className="font-medium text-slate-900 text-right">{detailItem?.dentistName ?? detailItem?.dentistId ?? '-'}</span>
+                  </div>
+                  <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                    <span className="text-slate-500">Phụ tá</span>
+                    <span className="text-slate-700 text-right">{detailItem?.assistantName ?? detailItem?.assistantId ?? '-'}</span>
+                  </div>
+                  <div className="flex justify-between gap-2 py-1">
+                    <span className="text-slate-500">Chi nhánh</span>
+                    <span className="text-slate-700 text-right">{detailItem?.branchName ?? detailItem?.branchId ?? '-'}</span>
+                  </div>
+                </div>
+              </div>
 
-              <Grid item xs={12} md={6}>
-                <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 700, color: '#667eea' }}>Lịch và trạng thái</Typography>
-                <Stack spacing={1.5}>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Thời gian</Typography>
-                    <Typography variant="body2">{detailItem?.scheduledTime ? new Date(detailItem.scheduledTime).toLocaleString('vi-VN') : '-'}</Typography>
-                  </Box>
-                  <Box sx={{ p: 1.5, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>Trạng thái</Typography>
-                    <Box sx={{ mt: 0.5 }}>
-                      {(() => {
-                        const normalized = normalizeStatus(detailItem?.status);
-                        const s = normalized.toLowerCase();
-                        const colorVar: 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' = s === 'confirmed' ? 'success' : s === 'pending' ? 'warning' : s === 'cancelled' ? 'default' : 'info';
-                        return <Chip size="small" label={normalized} color={colorVar} />;
-                      })()}
-                    </Box>
-                  </Box>
-                </Stack>
-              </Grid>
+              {/* Lịch và trạng thái */}
+              <div className="bg-white border border-slate-200/80 rounded-xl p-4 space-y-3">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Thời gian & Trạng thái</div>
+                <div className="space-y-2.5 text-sm">
+                  <div className="flex justify-between gap-2 py-1 border-b border-slate-100">
+                    <span className="text-slate-500">Thời gian hẹn</span>
+                    <span className="font-medium text-slate-900 tabular-nums text-right">
+                      {detailItem?.scheduledTime ? new Date(detailItem.scheduledTime).toLocaleString('vi-VN') : '-'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 py-1">
+                    <span className="text-slate-500">Trạng thái</span>
+                    {(() => {
+                      const ns = normalizeStatus(detailItem?.status);
+                      const cls = ns === 'CONFIRMED'
+                        ? 'bg-blue-50 text-blue-700 border-blue-100'
+                        : ns === 'PENDING'
+                          ? 'bg-amber-50 text-amber-700 border-amber-100'
+                          : ns === 'CANCELLED'
+                            ? 'bg-rose-50 text-rose-700 border-rose-100'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-100';
+                      const dot = ns === 'CONFIRMED' ? 'bg-blue-500' : ns === 'PENDING' ? 'bg-amber-500' : ns === 'CANCELLED' ? 'bg-rose-500' : 'bg-emerald-500';
+                      const label = ns === 'CONFIRMED' ? 'Đã xác nhận' : ns === 'PENDING' ? 'Chờ xác nhận' : ns === 'CANCELLED' ? 'Đã hủy' : 'Hoàn thành';
+                      return (
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${cls}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+                          {label}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                </div>
+              </div>
 
               {detailItem?.notes && (
-                <Grid item xs={12}>
-                  <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 700, color: '#667eea' }}>Ghi chú</Typography>
-                  <Box sx={{ p: 2, bgcolor: 'white', borderRadius: 1, border: '1px solid #e5e7eb' }}>
-                    <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{detailItem.notes}</Typography>
-                  </Box>
-                </Grid>
+                <div className="md:col-span-2 bg-white border border-slate-200/80 rounded-xl p-4 space-y-1.5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Ghi chú</div>
+                  <p className="text-sm text-slate-700 whitespace-pre-wrap break-words">{detailItem.notes}</p>
+                </div>
               )}
-            </Grid>
+            </div>
           </DialogContent>
-          <DialogActions sx={{ p: 2, gap: 1 }}>
-            <Button onClick={closeDetailView}>Đóng</Button>
-            <Button variant="contained" startIcon={<EditIcon />} onClick={() => { closeDetailView(); openEdit(detailItem!); }}>Chỉnh sửa</Button>
+          <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc', gap: 1 }}>
+            <Button onClick={closeDetailView} sx={{ textTransform: 'none', color: '#475569' }}>Đóng</Button>
+            <Button variant="contained" startIcon={<EditIcon />} onClick={() => { closeDetailView(); openEdit(detailItem!); }} sx={{ textTransform: 'none', borderRadius: 2, bgcolor: '#0f172a', '&:hover': { bgcolor: '#1e293b' } }}>Chỉnh sửa</Button>
           </DialogActions>
         </Dialog>
-      </CardContent>
+      </div>
     </div>
   );
 }

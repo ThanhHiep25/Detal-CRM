@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 
 const LanguageSwitcher = () => {
   const { i18n } = useTranslation();
@@ -10,7 +10,7 @@ const LanguageSwitcher = () => {
   useEffect(() => {
     // This code only runs on the client, after hydration.
     setHasMounted(true);
-    const savedLanguage = localStorage.getItem('language');
+    const savedLanguage = localStorage.getItem("language");
     if (savedLanguage && savedLanguage !== i18n.language) {
       i18n.changeLanguage(savedLanguage);
     }
@@ -18,7 +18,7 @@ const LanguageSwitcher = () => {
 
   const changeLanguage = (lng: string) => {
     i18n.changeLanguage(lng);
-    localStorage.setItem('language', lng);
+    localStorage.setItem("language", lng);
   };
 
   // Render a placeholder or the default language on the server.
@@ -43,19 +43,23 @@ const LanguageSwitcher = () => {
   // Once mounted on the client, render based on the actual language.
   return (
     <div className="flex items-center justify-center gap-2">
-
       <button
-        onClick={() => changeLanguage('vi')}
-        className={`text-sm font-bold w-20 h-10 flex items-center justify-center gap-1 rounded-full ${i18n.language === 'vi' ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-800'}`}
+        onClick={() => changeLanguage("vi")}
+        className={`text-sm font-bold w-20 h-10 flex items-center justify-center gap-1 rounded-full ${i18n.language === "vi" ? "bg-blue-500 text-white" : "bg-gray-200 text-gray-800"}`}
       >
         <img src="/LOGO/viet-nam.png" alt="vi" width={20} height={20} />
         VI
       </button>
       <button
-        onClick={() => changeLanguage('en')}
-        className={`text-sm font-bold w-20 h-10 flex items-center justify-center gap-1 rounded-full ${i18n.language === 'en' ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-800'}`}
+        onClick={() => changeLanguage("en")}
+        className={`text-sm font-bold w-20 h-10 flex items-center justify-center gap-1 rounded-full ${i18n.language === "en" ? "bg-blue-500 text-white" : "bg-gray-200 text-gray-800"}`}
       >
-         <img src="/LOGO/united-states-of-america.png" alt="vi" width={20} height={20} />
+        <img
+          src="/LOGO/united-states-of-america.png"
+          alt="vi"
+          width={20}
+          height={20}
+        />
         EN
       </button>
 
@@ -69,7 +73,6 @@ const LanguageSwitcher = () => {
         <option value="vi">VI</option>
         <option value="en">EN</option>
       </select> */}
-
     </div>
   );
 };

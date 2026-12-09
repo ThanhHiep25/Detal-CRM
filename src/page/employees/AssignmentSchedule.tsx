@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+import { CalendarClock } from 'lucide-react';
 import { Box, Paper, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, List, ListItem, ListItemText, Divider, useMediaQuery, useTheme, Grid, Stack, Chip } from '@mui/material';
 import { DateCalendar } from '@mui/x-date-pickers';
 import { PickersDay, PickersDayProps } from '@mui/x-date-pickers/PickersDay';
@@ -302,108 +303,118 @@ const AssignmentSchedule: React.FC = () => {
     }
 
     return (
-        <Box className="p-6 bg-white rounded-xl space-y-4 w-[80vw]">
-            <div className="max-w-8xl mx-auto space-y-4">
-                <div className="bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-500 text-white rounded-2xl p-5 shadow-lg flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                    <div className="flex items-center">
-                        <Typography variant="h5" fontWeight="bold">Lịch phân công nhân viên</Typography>
-                        <div className="flex bg-slate-400/80  rounded-full  px-3 py-1  items-center ml-6 gap-2">
-                            <span className='w-4 h-4 bg-blue-500 rounded-full'></span>
-                            <p> Đang làm việc</p>
-                        </div>
-
-                        <div className="flex bg-slate-400/80 rounded-full px-3 py-1 items-center ml-6 gap-2">
-                            <span className='w-4 h-4 bg-red-500 rounded-full'></span>
-                            <p> Nghỉ phép</p>
-                        </div>
-
+        <Box className="w-full space-y-5">
+            <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                    <div className="w-11 h-11 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 flex-shrink-0">
+                        <CalendarClock className="w-5 h-5" />
                     </div>
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Lịch làm việc nhân viên</h1>
+                        <p className="text-slate-500 text-sm mt-0.5">Theo dõi ca trực và lịch phân công theo tháng</p>
+                    </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100 font-medium">
+                        <span className="w-2.5 h-2.5 bg-blue-500 rounded-full" />
+                        Đang làm việc
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 font-medium">
+                        <span className="w-2.5 h-2.5 bg-rose-500 rounded-full" />
+                        Nghỉ phép
+                    </span>
                 </div>
             </div>
 
-            <div className="flex gap-4 flex-col lg:flex-row">
-                <Paper className="p-3" sx={{ width: { xs: '100%', lg: 360 } }}>
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div className="flex gap-5 flex-col lg:flex-row items-start">
+                <div className="w-full lg:w-[340px] flex-shrink-0 space-y-4">
                     {/* Month calendar grid */}
-                    <div className="text-sm text-gray-600 mb-2">Hiển thị: {userRole === 'ROLE_DENTIST' ? 'Lịch của bạn' : 'Tất cả nhân viên'}</div>
+                    <div className="border border-slate-200/80 rounded-2xl p-3 bg-slate-50/40">
+                        <div className="flex items-center justify-between px-2 pt-1 mb-1">
+                            <span className="text-xs font-medium text-slate-500">Phạm vi hiển thị</span>
+                            <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
+                                {userRole === 'ROLE_DENTIST' ? 'Lịch của bạn' : 'Tất cả nhân viên'}
+                            </span>
+                        </div>
 
-                    <div className="mb-2">
                         <DateCalendar
                             value={selectedDate}
                             onChange={(d) => { if (d) setSelectedDate(d instanceof Date ? d : d.toDate()); }}
                             slots={{ day: CustomDay }}
+                            sx={{ width: '100%' }}
                         />
                     </div>
 
                     {/* Summary panel for selected date */}
-                    <div>
-                        <Typography variant="subtitle1" sx={{ mb: 1 }}>Chi tiết: {selectedDate ? selectedDate.toLocaleDateString() : '-'}</Typography>
-                        <Paper variant="outlined" sx={{ p: 1, maxHeight: 260, overflow: 'auto' }}>
-                            <List dense>
-                                {(() => {
-                                    const todays = getAssignmentsForDate(selectedDate);
-                                    if (todays.length === 0) {
-                                        return <ListItem><ListItemText primary="Không có phân công" /></ListItem>;
-                                    }
-                                    return todays.map((a, idx) => {
-                                        const wd = weekdayFromDate(selectedDate ?? new Date());
-                                        const shifts = parseScheduleJson(a.scheduleJson ?? null)[wd] || [];
-                                        return (
-                                            <React.Fragment key={idx}>
-                                                <ListItem alignItems="flex-start" secondaryAction={(
-                                                    <Button size="small" onClick={() => { setModalAssignment(a); setDetailModalOpen(true); }}>Xem thêm</Button>
-                                                )}>
-                                                    <ListItemText
-                                                        primary={getDentistNameById(a.dentistId ?? null)}
-                                                        secondary={shifts.length > 0 ? shifts.map(s => `${s.start}-${s.end}`).join(', ') : (a.createdAt ? `Tạo: ${new Date(a.createdAt).toLocaleString()}` : 'Không có ca')}
-                                                    />
-                                                </ListItem>
-                                                <Divider component="li" />
-                                            </React.Fragment>
-                                        );
-                                    });
-                                })()}
-
-                                {/* Upcoming assignments (future weekStart) shown when viewing earlier dates */}
-                                {(() => {
-                                    const upcoming = getUpcomingAssignments(selectedDate);
-                                    if (!upcoming || upcoming.length === 0) return null;
+                    <div className="border border-slate-200/80 rounded-2xl p-4 bg-white">
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="text-sm font-semibold text-slate-900">
+                                Chi tiết ngày <span className="tabular-nums text-blue-600">{selectedDate ? selectedDate.toLocaleDateString('vi-VN') : '-'}</span>
+                            </h3>
+                        </div>
+                        <div className="max-h-[260px] overflow-y-auto space-y-2 pr-1">
+                            {(() => {
+                                const todays = getAssignmentsForDate(selectedDate);
+                                if (todays.length === 0) {
+                                    return <div className="text-xs text-slate-400 text-center py-6 bg-slate-50/70 rounded-xl border border-dashed border-slate-200">Không có phân công trong ngày</div>;
+                                }
+                                return todays.map((a, idx) => {
+                                    const wd = weekdayFromDate(selectedDate ?? new Date());
+                                    const shifts = parseScheduleJson(a.scheduleJson ?? null)[wd] || [];
                                     return (
-                                        <>
-                                            <ListItem>
-                                                <ListItemText primary={<strong>Sắp có phân công</strong>} />
-                                            </ListItem>
-                                            <Divider component="li" />
-                                            {upcoming.map((a, idx) => {
-
-
-                                                const ws = a.weekStart ? new Date(a.weekStart) : null;
-                                                return (
-                                                    <React.Fragment key={"up_" + idx}>
-                                                        <ListItem alignItems="flex-start" >
-                                                            <div className="flex flex-col">
-                                                                <ListItemText
-                                                                    primary={`${getDentistNameById(a.dentistId ?? null)} – Bắt đầu ${ws ? ws.toLocaleDateString() : '-'}`}
-
-                                                                />
-                                                                <Button size="small" variant='contained' onClick={() => { setModalAssignment(a); setDetailModalOpen(true); }}>
-                                                                    Xem thêm
-                                                                </Button>
-                                                            </div>
-
-                                                        </ListItem>
-                                                        <Divider component="li" />
-                                                    </React.Fragment>
-                                                );
-                                            })}
-                                        </>
+                                        <div key={idx} className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70 flex items-start justify-between gap-2 hover:bg-slate-50 transition">
+                                            <div className="min-w-0">
+                                                <div className="text-sm font-semibold text-slate-900 truncate">{getDentistNameById(a.dentistId ?? null)}</div>
+                                                <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                                                    {shifts.length > 0 ? shifts.map(s => `${s.start} - ${s.end}`).join(', ') : (a.createdAt ? `Tạo: ${new Date(a.createdAt).toLocaleString('vi-VN')}` : 'Không có ca')}
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => { setModalAssignment(a); setDetailModalOpen(true); }}
+                                                className="px-2.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition flex-shrink-0"
+                                            >
+                                                Chi tiết
+                                            </button>
+                                        </div>
                                     );
-                                })()}
-                            </List>
-                        </Paper>
-                    </div>
-                </Paper>
+                                });
+                            })()}
 
-                <div className="flex-1">
+                            {/* Upcoming assignments (future weekStart) shown when viewing earlier dates */}
+                            {(() => {
+                                const upcoming = getUpcomingAssignments(selectedDate);
+                                if (!upcoming || upcoming.length === 0) return null;
+                                return (
+                                    <div className="pt-2 mt-2 border-t border-slate-100 space-y-2">
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 px-1">Sắp có phân công</div>
+                                        {upcoming.map((a, idx) => {
+                                            const ws = a.weekStart ? new Date(a.weekStart) : null;
+                                            return (
+                                                <div key={"up_" + idx} className="p-3 rounded-xl bg-blue-50/50 border border-blue-100 flex items-center justify-between gap-2">
+                                                    <div className="min-w-0">
+                                                        <div className="text-xs font-semibold text-slate-800 truncate">{getDentistNameById(a.dentistId ?? null)}</div>
+                                                        <div className="text-[11px] text-slate-500 tabular-nums">Bắt đầu {ws ? ws.toLocaleDateString('vi-VN') : '-'}</div>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setModalAssignment(a); setDetailModalOpen(true); }}
+                                                        className="px-2.5 py-1 text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-lg transition flex-shrink-0"
+                                                    >
+                                                        Xem
+                                                    </button>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                );
+                            })()}
+                        </div>
+                    </div>
+                </div>
+
+                <div className="flex-1 min-w-0 w-full">
                     {/* Mobile toggle to show/hide timeline to save vertical space */}
                     <div style={{ marginBottom: 8, display: isMobile ? 'block' : 'none' }}>
                         <Button size="small" variant="outlined" onClick={() => setShowTimelineOnMobile(prev => !prev)}>
@@ -411,11 +422,11 @@ const AssignmentSchedule: React.FC = () => {
                         </Button>
                     </div>
                     {/* Timeline view similar to provided mock: columns per dentist, time rows */}
-                    {loading ? <Paper className="p-4">Đang tải...</Paper> : (
+                    {loading ? <div className="p-8 text-center text-sm text-slate-500 border border-slate-200/80 rounded-2xl">Đang tải lịch làm việc...</div> : (
                         (() => {
                             // determine dentists to show
                             const dentistsToShow = (userRole === 'ROLE_DENTIST' && myDentistId) ? dentists.filter(d => d.id === myDentistId) : dentists;
-                            if (!dentistsToShow || dentistsToShow.length === 0) return <Paper className="p-4">Không có bác sĩ để hiển thị</Paper>;
+                            if (!dentistsToShow || dentistsToShow.length === 0) return <div className="p-8 text-center text-sm text-slate-500 border border-slate-200/80 rounded-2xl">Không có bác sĩ để hiển thị</div>;
 
                             // timeline settings
                             const dayStart = 7 * 60; // 07:00
@@ -454,17 +465,16 @@ const AssignmentSchedule: React.FC = () => {
                             const columnsTemplate = `80px repeat(${dentistsToShow.length}, minmax(160px, 1fr))`;
 
                             return (
-                                <div className="border rounded bg-white overflow-auto w-[60vw]" style={{ overflowX: 'auto' }}>
-                                    <div style={{ display: 'grid', gridTemplateColumns: columnsTemplate, minWidth: `${80 + dentistsToShow.length * 160}px` }}>
+                                <div className="w-full border border-slate-200/80 rounded-2xl bg-white overflow-x-auto">
+                                    <div className="bg-slate-50/90 border-b border-slate-200/80" style={{ display: 'grid', gridTemplateColumns: columnsTemplate, minWidth: `${80 + dentistsToShow.length * 160}px` }}>
                                         {/* Header row */}
-                                        <div style={{ borderRight: '1px solid rgba(0,0,0,0.08)', padding: '8px 4px' }} />
+                                        <div className="border-r border-slate-200/70 py-3 px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center">Giờ</div>
                                         {dentistsToShow.map(d => {
                                             const isActive = !!d.active;
-                                            const dotColor = isActive ? 'rgba(59,130,246,1)' : 'rgba(239,68,68,1)';
                                             return (
-                                                <div key={d.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '8px', borderRight: '1px solid rgba(0,0,0,0.08)', borderBottom: '1px solid rgba(0,0,0,0.08)', fontWeight: 600 }}>
-                                                    <span style={{ width: 10, height: 10, borderRadius: 6, background: dotColor, display: 'inline-block' }} />
-                                                    <span>{d.name}</span>
+                                                <div key={d.id} className="flex items-center justify-center gap-2 py-3 px-3 border-r last:border-r-0 border-slate-200/70 text-xs font-semibold text-slate-800">
+                                                    <span className={`w-2 h-2 rounded-full flex-shrink-0 ${isActive ? 'bg-blue-500' : 'bg-rose-500'}`} />
+                                                    <span className="truncate">{d.name}</span>
                                                 </div>
                                             );
                                         })}
@@ -472,10 +482,10 @@ const AssignmentSchedule: React.FC = () => {
 
                                     <div style={{ display: 'grid', gridTemplateColumns: columnsTemplate, minWidth: `${80 + dentistsToShow.length * 160}px`, position: 'relative' }}>
                                         {/* Time column */}
-                                        <div style={{ borderRight: '1px solid rgba(0,0,0,0.08)' }} className="text-xs text-gray-600">
-                                            <div style={{ height: 40 }} />
+                                        <div className="border-r border-slate-200/70 text-xs font-medium text-slate-400 tabular-nums bg-slate-50/40">
+                                            <div style={{ height: 24 }} />
                                             {hours.map((h, i) => (
-                                                <div key={i} style={{ height: 60, display: 'flex', alignItems: 'flex-start', paddingLeft: 8, borderTop: '1px dashed rgba(0,0,0,0.04)' }}>
+                                                <div key={i} style={{ height: 60 }} className="flex items-start pl-3 pt-1 border-t border-dashed border-slate-100">
                                                     {String(Math.floor(h / 60)).padStart(2, '0')}:00
                                                 </div>
                                             ))}
@@ -483,10 +493,11 @@ const AssignmentSchedule: React.FC = () => {
 
                                         {/* Dentist columns */}
                                         {dentistsToShow.map(d => (
-                                            <div key={d.id} style={{ position: 'relative', minHeight: `${hours.length * 60}px`, borderRight: '1px solid rgba(0,0,0,0.06)' }}>
+                                            <div key={d.id} style={{ position: 'relative', minHeight: `${hours.length * 60 + 24}px` }} className="border-r last:border-r-0 border-slate-100">
+                                                <div style={{ height: 24 }} />
                                                 {/* background hour lines */}
                                                 {hours.map((_, i) => (
-                                                    <div key={i} style={{ height: 60, borderTop: '1px dashed rgba(0,0,0,0.04)' }} />
+                                                    <div key={i} style={{ height: 60 }} className="border-t border-dashed border-slate-100" />
                                                 ))}
 
                                                 {/* shifts */}
@@ -494,13 +505,14 @@ const AssignmentSchedule: React.FC = () => {
                                                     const top = ((sh.startMin - dayStart) / total) * 100;
                                                     const height = ((sh.endMin - sh.startMin) / total) * 100;
                                                     const isActive = !!d.active;
-                                                    const bg = isActive ? 'rgba(59,130,246,0.12)' : 'rgba(239,68,68,0.12)';
-                                                    const border = isActive ? '4px solid rgba(59,130,246,1)' : '4px solid rgba(239,68,68,1)';
-                                                    const titleColor = isActive ? 'rgba(30,64,175,1)' : 'rgba(185,28,28,1)';
                                                     return (
-                                                        <div key={idx} style={{ position: 'absolute', left: '8%', right: '8%', top: `${top}%`, height: `${height}%`, background: bg, borderLeft: border, borderRadius: 4, padding: '6px', boxSizing: 'border-box' }}>
-                                                            <div className="font-semibold text-sm" style={{ color: titleColor }}>{d.name}</div>
-                                                            <div className="text-xs text-gray-600">{formatMinutes(sh.startMin)} - {formatMinutes(sh.endMin)}</div>
+                                                        <div
+                                                            key={idx}
+                                                            style={{ position: 'absolute', left: '8%', right: '8%', top: `${top}%`, height: `${height}%`, boxSizing: 'border-box' }}
+                                                            className={`rounded-xl p-2.5 border shadow-sm transition hover:shadow ${isActive ? 'bg-blue-50/95 border-blue-200/80 border-l-4 border-l-blue-500 text-blue-900' : 'bg-rose-50/95 border-rose-200/80 border-l-4 border-l-rose-500 text-rose-900'}`}
+                                                        >
+                                                            <div className="font-semibold text-xs truncate">{d.name}</div>
+                                                            <div className="text-[11px] opacity-80 tabular-nums mt-0.5">{formatMinutes(sh.startMin)} - {formatMinutes(sh.endMin)}</div>
                                                         </div>
                                                     );
                                                 })}
@@ -513,7 +525,11 @@ const AssignmentSchedule: React.FC = () => {
                                             const nowMin = now.getHours() * 60 + now.getMinutes();
                                             if (nowMin >= dayStart && nowMin <= dayEnd) {
                                                 const top = ((nowMin - dayStart) / total) * 100;
-                                                return <div style={{ position: 'absolute', left: 80, right: 0, top: `${top}%`, height: 2, background: 'red' }} />;
+                                                return (
+                                                    <div style={{ position: 'absolute', left: 76, right: 0, top: `${top}%`, height: 2 }} className="bg-rose-500 flex items-center pointer-events-none">
+                                                        <span className="w-2 h-2 rounded-full bg-rose-500 -ml-1" />
+                                                    </div>
+                                                );
                                             }
                                             return null;
                                         })()}
@@ -524,55 +540,60 @@ const AssignmentSchedule: React.FC = () => {
                     )}
                 </div>
             </div>
+            </div>
 
             {/* Detail modal for a single assignment */}
-            <Dialog open={detailModalOpen} onClose={() => { setDetailModalOpen(false); setModalAssignment(null); }} maxWidth="md" fullWidth>
-                <DialogTitle>Chi tiết phân công</DialogTitle>
-                <DialogContent dividers>
+            <Dialog
+                open={detailModalOpen}
+                onClose={() => { setDetailModalOpen(false); setModalAssignment(null); }}
+                maxWidth="md"
+                fullWidth
+                PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0' } }}
+            >
+                <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>Chi tiết phân công</DialogTitle>
+                <DialogContent dividers sx={{ borderColor: '#f1f5f9', py: 2.5 }}>
                     {modalAssignment ? (
                         <div>
-                            <Grid container spacing={2}>
+                            <Grid container spacing={2.5}>
                                 <Grid item xs={12} sm={4}>
-                                    <Stack spacing={1}>
-                                        <Typography variant="h6">{getDentistNameById(modalAssignment.dentistId ?? null)}</Typography>
-                                        <Typography variant="body2">Mã phân công: <strong>{modalAssignment.id ?? '-'}</strong></Typography>
-                                        {modalAssignment.serviceId ? <Typography variant="body2">Dịch vụ: <strong>{getServiceNameById(modalAssignment.serviceId ?? null)}</strong></Typography> : null}
-                                        {modalAssignment.branchId ? <Typography variant="body2">Cơ sở: <strong>{getBranchNameById(modalAssignment.branchId ?? null)}</strong></Typography> : null}
-                                        {modalAssignment.createdAt ? <Typography variant="body2">Tạo: {new Date(modalAssignment.createdAt as string).toLocaleString()}</Typography> : null}
-                                        {modalAssignment.updatedAt ? <Typography variant="body2">Cập nhật: {new Date(modalAssignment.updatedAt as string).toLocaleString()}</Typography> : null}
-                                    </Stack>
+                                    <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-2">
+                                        <div className="text-base font-semibold text-slate-900">{getDentistNameById(modalAssignment.dentistId ?? null)}</div>
+                                        <div className="text-xs text-slate-600">Mã phân công: <strong className="text-slate-900 tabular-nums">#{modalAssignment.id ?? '-'}</strong></div>
+                                        {modalAssignment.serviceId ? <div className="text-xs text-slate-600">Dịch vụ: <strong className="text-slate-900">{getServiceNameById(modalAssignment.serviceId ?? null)}</strong></div> : null}
+                                        {modalAssignment.branchId ? <div className="text-xs text-slate-600">Cơ sở: <strong className="text-slate-900">{getBranchNameById(modalAssignment.branchId ?? null)}</strong></div> : null}
+                                        {modalAssignment.createdAt ? <div className="text-[11px] text-slate-400 pt-1">Tạo: {new Date(modalAssignment.createdAt as string).toLocaleString('vi-VN')}</div> : null}
+                                        {modalAssignment.updatedAt ? <div className="text-[11px] text-slate-400">Cập nhật: {new Date(modalAssignment.updatedAt as string).toLocaleString('vi-VN')}</div> : null}
+                                    </div>
                                 </Grid>
                                 <Grid item xs={12} sm={8}>
-                                    <Typography variant="subtitle2" sx={{ mb: 1 }}>Lịch theo ngày</Typography>
-                                    <Paper variant="outlined" sx={{ p: 1, backgroundColor: '#f7f7f7' }}>
-                                        <Stack spacing={1}>
-                                            {(() => {
-                                                try {
-                                                    const parsed = parseScheduleJson(modalAssignment.scheduleJson ?? null);
-                                                    const order = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
-                                                    const entries = Object.entries(parsed).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
-                                                    if (entries.length === 0) return <Typography variant="body2">Không có lịch</Typography>;
-                                                    return entries.map(([day, shifts]) => (
-                                                        <div key={day} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                            <div style={{ fontWeight: 600 }}>{(function mapDay(d: string) { switch (d) { case 'MONDAY': return 'Thứ Hai'; case 'TUESDAY': return 'Thứ Ba'; case 'WEDNESDAY': return 'Thứ Tư'; case 'THURSDAY': return 'Thứ Năm'; case 'FRIDAY': return 'Thứ Sáu'; case 'SATURDAY': return 'Thứ Bảy'; case 'SUNDAY': return 'Chủ Nhật'; default: return d; } })(day)}</div>
-                                                            <div>
-                                                                {shifts.length > 0 ? shifts.map((s, i) => (
-                                                                    <Chip key={i} label={`${s.start} - ${s.end}`} size="small" sx={{ mr: 0.5 }} />
-                                                                )) : <Typography variant="body2">Không có ca</Typography>}
-                                                            </div>
+                                    <div className="text-xs font-semibold text-slate-700 mb-2">Lịch theo ngày trong tuần</div>
+                                    <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-2">
+                                        {(() => {
+                                            try {
+                                                const parsed = parseScheduleJson(modalAssignment.scheduleJson ?? null);
+                                                const order = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+                                                const entries = Object.entries(parsed).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+                                                if (entries.length === 0) return <div className="text-xs text-slate-500">Không có lịch</div>;
+                                                return entries.map(([day, shifts]) => (
+                                                    <div key={day} className="flex justify-between items-center py-1 border-b last:border-b-0 border-slate-200/60">
+                                                        <div className="text-xs font-semibold text-slate-700">{(function mapDay(d: string) { switch (d) { case 'MONDAY': return 'Thứ Hai'; case 'TUESDAY': return 'Thứ Ba'; case 'WEDNESDAY': return 'Thứ Tư'; case 'THURSDAY': return 'Thứ Năm'; case 'FRIDAY': return 'Thứ Sáu'; case 'SATURDAY': return 'Thứ Bảy'; case 'SUNDAY': return 'Chủ Nhật'; default: return d; } })(day)}</div>
+                                                        <div className="flex flex-wrap gap-1 justify-end">
+                                                            {shifts.length > 0 ? shifts.map((s, i) => (
+                                                                <span key={i} className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100 tabular-nums">{s.start} - {s.end}</span>
+                                                            )) : <span className="text-xs text-slate-400">Không có ca</span>}
                                                         </div>
-                                                    ));
-                                                } catch {
-                                                    return <Typography variant="body2">Không thể phân tích scheduleJson</Typography>;
-                                                }
-                                            })()}
-                                        </Stack>
-                                    </Paper>
+                                                    </div>
+                                                ));
+                                            } catch {
+                                                return <div className="text-xs text-rose-500">Không thể phân tích scheduleJson</div>;
+                                            }
+                                        })()}
+                                    </div>
                                 </Grid>
                                 {modalAssignment.notes ? (
                                     <Grid item xs={12}>
-                                        <Typography variant="subtitle2" sx={{ mt: 1 }}>Ghi chú</Typography>
-                                        <Paper variant="outlined" sx={{ p: 1 }}>{modalAssignment.notes}</Paper>
+                                        <div className="text-xs font-semibold text-slate-700 mb-1.5">Ghi chú</div>
+                                        <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70 text-sm text-slate-700">{modalAssignment.notes}</div>
                                     </Grid>
                                 ) : null}
                             </Grid>
@@ -581,8 +602,8 @@ const AssignmentSchedule: React.FC = () => {
                         <Typography>Không có dữ liệu</Typography>
                     )}
                 </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => { setDetailModalOpen(false); setModalAssignment(null); }}>Đóng</Button>
+                <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+                    <Button onClick={() => { setDetailModalOpen(false); setModalAssignment(null); }} variant="outlined" size="small" sx={{ borderRadius: 2, textTransform: 'none' }}>Đóng</Button>
                 </DialogActions>
             </Dialog>
         </Box>

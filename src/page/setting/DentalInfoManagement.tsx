@@ -9,15 +9,11 @@ import {
   Box,
   CircularProgress,
   Alert,
-  Card,
-  CardContent,
-  CardActions,
   IconButton,
   Tooltip,
-  Grid,
-  Chip,
+  Typography,
 } from '@mui/material';
-import { Edit, Delete, ChevronLeft, MapPin, FileText, Code } from 'lucide-react';
+import { Edit, Delete, ChevronLeft, MapPin, FileText, Code, Building2, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import DentalInfoAPI, { DentalInfo } from '@/services/dentalinfo';
 
@@ -150,243 +146,205 @@ const DentalInfoManagement: React.FC = () => {
   };
 
   return (
-    <div className="relative flex flex-col bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-6 rounded-lg" style={{ minHeight: '100vh' }}>
-      {/* Back Button */}
-      <button
-        onClick={() => window.history.back()}
-        className="absolute top-5 left-5 w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-600 hover:bg-slate-300/80 flex items-center justify-center transition"
-      >
-        <ChevronLeft size={20} />
-      </button>
-
-      {/* Check Authorization */}
-      {!isAuthorized ? (
-        <Box className="flex justify-center items-center flex-col gap-4" style={{ height: '100vh' }}>
-          <div className="text-6xl opacity-50">🔒</div>
-          <CircularProgress />
-          <p className="text-gray-600 dark:text-gray-400 text-lg">Đang xác thực...</p>
-        </Box>
-      ) : (
-        <>
-          {/* Title */}
-          <div className="text-center mb-8 mt-4">
-            <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">
-              🏥 Quản Lý Phòng Khám
-            </h1>
-            <p className="text-gray-600 dark:text-gray-300">Quản lý thông tin các chi nhánh phòng khám</p>
-          </div>
-
-          {/* Message */}
-          {message && (
-            <Alert severity={message.type} onClose={() => setMessage(null)} className="mb-6">
-              {message.text}
-            </Alert>
-          )}
-
-          {/* Add Button */}
-          <Box className="mb-8 flex justify-center">
-            <Button
-              variant="contained"
-              color="primary"
-              onClick={handleOpenDialog}
-              size="large"
-              sx={{ textTransform: 'none', fontSize: '1.1rem', px: 4, py: 1.5 }}
-            >
-              + Thêm Phòng Khám Mới
-            </Button>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 p-4 sm:p-6">
+      <div className="max-w-6xl mx-auto space-y-5">
+        {!isAuthorized ? (
+          <Box className="flex justify-center items-center flex-col gap-4" style={{ height: '70vh' }}>
+            <CircularProgress />
+            <p className="text-slate-500 text-sm">Đang xác thực quyền truy cập...</p>
           </Box>
-
-          {/* Loading */}
-          {loading ? (
-            <Box className="flex justify-center items-center" style={{ height: '400px' }}>
-              <CircularProgress size={60} />
-            </Box>
-          ) : dentalInfos.length === 0 ? (
-            <Box className="flex justify-center items-center flex-col gap-4" style={{ height: '400px' }}>
-              <div className="text-6xl opacity-50">📭</div>
-              <p className="text-gray-500 dark:text-gray-400 text-xl">Không có phòng khám nào</p>
-            </Box>
-          ) : (
-            <Grid container spacing={3}>
-          {dentalInfos.map((item) => (
-            <Grid item xs={12} sm={6} md={4} key={item.id}>
-              <Card
-                className="dark:bg-gray-700 hover:shadow-xl transition-shadow h-full flex flex-col"
-                sx={{
-                  backgroundColor: item.active ? '#ffffff' : '#f9fafb',
-                  borderLeft: `5px solid ${item.active ? '#3b82f6' : '#ef4444'}`,
-                }}
+        ) : (
+          <>
+            {/* Header */}
+            <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-2xl px-6 py-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <button
+                  onClick={() => window.history.back()}
+                  className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 flex items-center justify-center text-slate-600 dark:text-slate-300 transition flex-shrink-0"
+                  aria-label="Quay lại"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Quản lý thông tin phòng khám</h1>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Thiết lập hồ sơ cơ sở nha khoa và trạng thái hoạt động</p>
+                </div>
+              </div>
+              <button
+                onClick={handleOpenDialog}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium shadow-sm transition self-start sm:self-auto"
               >
-                <CardContent className="flex-1">
-                  {/* Header com Badge */}
-                  <div className="flex justify-between items-start mb-4">
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-white flex-1 break-words">
-                      {item.name}
-                    </h2>
-                    <Chip
-                      label={item.active ? 'Hoạt động' : 'Đóng cửa'}
-                      color={item.active ? 'success' : 'error'}
-                      size="small"
-                      variant="outlined"
-                      className="ml-2"
-                    />
-                  </div>
+                <Plus className="w-4 h-4" />
+                Thêm phòng khám
+              </button>
+            </div>
 
-                  {/* Code */}
-                  {item.code && (
-                    <div className="flex items-center gap-2 mb-3 text-sm text-gray-600 dark:text-gray-300">
-                      <Code size={16} />
-                      <span className="font-mono font-semibold">{item.code}</span>
-                    </div>
-                  )}
+            {message && (
+              <Alert severity={message.type} onClose={() => setMessage(null)} sx={{ borderRadius: 3 }}>
+                {message.text}
+              </Alert>
+            )}
 
-                  {/* Address */}
-                  {item.address && (
-                    <div className="flex items-start gap-2 mb-4 text-sm text-gray-700 dark:text-gray-200">
-                      <MapPin size={16} className="mt-0.5 flex-shrink-0" />
-                      <span className="break-words">{item.address}</span>
-                    </div>
-                  )}
-
-                  {/* Description */}
-                  {item.description && (
-                    <div className="flex items-start gap-2 mb-4">
-                      <FileText size={16} className="mt-0.5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
-                      <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-3 break-words">
-                        {item.description}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Dates */}
-                  <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-600">
-                    <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
-                      <span>ID: {item.id}</span>
-                      {item.updatedAt && (
-                        <span>
-                          Cập nhật: {new Date(item.updatedAt).toLocaleDateString('vi-VN')}
+            {loading ? (
+              <Box className="flex justify-center items-center" style={{ height: '320px' }}>
+                <CircularProgress />
+              </Box>
+            ) : dentalInfos.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-12 text-center text-sm text-slate-400">
+                Chưa có thông tin phòng khám nào.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {dentalInfos.map((item) => (
+                  <div
+                    key={item.id}
+                    className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <h2 className="text-base font-semibold text-slate-900 dark:text-white break-words">
+                          {item.name}
+                        </h2>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border flex-shrink-0 ${item.active ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-rose-50 text-rose-700 border-rose-100'}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${item.active ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                          {item.active ? 'Hoạt động' : 'Đóng cửa'}
                         </span>
+                      </div>
+
+                      {item.code && (
+                        <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                          <Code className="w-3.5 h-3.5 text-slate-400" />
+                          <span className="font-mono font-semibold bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded">{item.code}</span>
+                        </div>
+                      )}
+
+                      {item.address && (
+                        <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
+                          <MapPin className="w-3.5 h-3.5 mt-0.5 text-slate-400 flex-shrink-0" />
+                          <span className="break-words">{item.address}</span>
+                        </div>
+                      )}
+
+                      {item.description && (
+                        <div className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
+                          <FileText className="w-3.5 h-3.5 mt-0.5 text-slate-400 flex-shrink-0" />
+                          <p className="line-clamp-3 break-words">{item.description}</p>
+                        </div>
                       )}
                     </div>
+
+                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between">
+                      <div className="text-[11px] text-slate-400 tabular-nums">
+                        #{item.id}{item.updatedAt ? ` • ${new Date(item.updatedAt).toLocaleDateString('vi-VN')}` : ''}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Tooltip title="Chỉnh sửa">
+                          <IconButton size="small" onClick={() => handleEditClick(item)}>
+                            <Edit className="w-4 h-4 text-slate-400 hover:text-blue-600" />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Xóa">
+                          <IconButton size="small" onClick={() => setDeleteConfirm(item.id || null)}>
+                            <Delete className="w-4 h-4 text-slate-400 hover:text-rose-600" />
+                          </IconButton>
+                        </Tooltip>
+                      </div>
+                    </div>
                   </div>
-                </CardContent>
+                ))}
+              </div>
+            )}
 
-                {/* Actions */}
-                <CardActions className="border-t border-gray-200 dark:border-gray-600 flex justify-end gap-2">
-                  <Tooltip title="Chỉnh Sửa">
-                    <IconButton
-                      color="primary"
-                      size="small"
-                      onClick={() => handleEditClick(item)}
-                      className="hover:bg-blue-100 dark:hover:bg-blue-900"
-                    >
-                      <Edit size={20} />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Xóa">
-                    <IconButton
-                      color="error"
-                      size="small"
-                      onClick={() => setDeleteConfirm(item.id || null)}
-                      className="hover:bg-red-100 dark:hover:bg-red-900"
-                    >
-                      <Delete size={20} />
-                    </IconButton>
-                  </Tooltip>
-                </CardActions>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
-      )}
+            {/* Dialog Tạo/Sửa */}
+            <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0' } }}>
+              <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>
+                {editingId ? 'Chỉnh sửa phòng khám' : 'Thêm phòng khám mới'}
+              </DialogTitle>
+              <DialogContent dividers sx={{ borderColor: '#f1f5f9', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <TextField
+                  size="small"
+                  label="Tên phòng khám *"
+                  fullWidth
+                  value={formData.name}
+                  onChange={(e) => handleInputChange('name', e.target.value)}
+                  placeholder="Ví dụ: Nha Khoa Quốc Tế"
+                />
+                <TextField
+                  size="small"
+                  label="Mã (Code)"
+                  fullWidth
+                  value={formData.code || ''}
+                  onChange={(e) => handleInputChange('code', e.target.value)}
+                  placeholder="Ví dụ: NKQT-01"
+                />
+                <TextField
+                  size="small"
+                  label="Địa chỉ"
+                  fullWidth
+                  value={formData.address || ''}
+                  onChange={(e) => handleInputChange('address', e.target.value)}
+                  placeholder="Ví dụ: 123 Nguyễn Huệ, Q.1, TP.HCM"
+                />
+                <TextField
+                  size="small"
+                  label="Mô tả"
+                  fullWidth
+                  multiline
+                  rows={3}
+                  value={formData.description || ''}
+                  onChange={(e) => handleInputChange('description', e.target.value)}
+                  placeholder="Nhập mô tả chi tiết về phòng khám"
+                />
+                <label className="flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-200/80 rounded-xl cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={formData.active !== false}
+                    onChange={(e) => handleInputChange('active', e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-blue-600"
+                  />
+                  <span className="text-sm font-medium text-slate-700">Phòng khám đang hoạt động</span>
+                </label>
+              </DialogContent>
+              <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+                <Button onClick={() => setOpenDialog(false)} sx={{ textTransform: 'none', color: '#475569' }}>
+                  Hủy
+                </Button>
+                <Button onClick={handleSave} variant="contained" sx={{ textTransform: 'none', borderRadius: 2, bgcolor: '#0f172a', '&:hover': { bgcolor: '#1e293b' } }}>
+                  {editingId ? 'Lưu thay đổi' : 'Tạo mới'}
+                </Button>
+              </DialogActions>
+            </Dialog>
 
-      {/* Dialog Tạo/Sửa */}
-      <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 'bold', fontSize: '1.3rem', backgroundColor: '#f3f4f6', borderBottom: '2px solid #e5e7eb'}}>
-          {editingId ? '✏️ Chỉnh Sửa Phòng Khám' : '➕ Thêm Phòng Khám Mới'}
-        </DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: 3, marginTop: 3 }}>
-          <TextField
-            label="Tên Phòng Khám *"
-            fullWidth
-            value={formData.name}
-            onChange={(e) => handleInputChange('name', e.target.value)}
-            placeholder="Ví dụ: Phòng khám A"
-            variant="outlined"
-          />
-          <TextField
-            label="Mã (Code)"
-            fullWidth
-            value={formData.code || ''}
-            onChange={(e) => handleInputChange('code', e.target.value)}
-            placeholder="Ví dụ: PK-A"
-            variant="outlined"
-          />
-          <TextField
-            label="Địa Chỉ"
-            fullWidth
-            value={formData.address || ''}
-            onChange={(e) => handleInputChange('address', e.target.value)}
-            placeholder="Ví dụ: 123 Đường X, TP.HCM"
-            variant="outlined"
-          />
-          <TextField
-            label="Mô Tả"
-            fullWidth
-            multiline
-            rows={5}
-            value={formData.description || ''}
-            onChange={(e) => handleInputChange('description', e.target.value)}
-            placeholder="Nhập mô tả chi tiết về phòng khám"
-            variant="outlined"
-          />
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, backgroundColor: '#f0fdf4', borderRadius: 1 }}>
-            <input
-              type="checkbox"
-              checked={formData.active !== false}
-              onChange={(e) => handleInputChange('active', e.target.checked)}
-              className="w-5 h-5 cursor-pointer"
-            />
-            <label className="text-sm font-medium text-gray-700 cursor-pointer flex-1">
-              Phòng khám này đang hoạt động
-            </label>
-          </Box>
-        </DialogContent>
-        <DialogActions sx={{ p: 2, gap: 1 }}>
-          <Button onClick={() => setOpenDialog(false)} variant="outlined">
-            Hủy
-          </Button>
-          <Button onClick={handleSave} variant="contained" color="primary">
-            {editingId ? 'Cập Nhật' : 'Tạo Mới'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={deleteConfirm !== null} onClose={() => setDeleteConfirm(null)}>
-        <DialogTitle sx={{ fontWeight: 'bold', fontSize: '1.2rem', color: '#dc2626' }}>
-          ⚠️ Xác Nhận Xóa
-        </DialogTitle>
-        <DialogContent sx={{ pt: 3 }}>
-          <p className="text-gray-700 dark:text-gray-300">
-            Bạn có chắc chắn muốn xóa phòng khám này không? Hành động này không thể hoàn tác.
-          </p>
-        </DialogContent>
-        <DialogActions sx={{ p: 2, gap: 1 }}>
-          <Button onClick={() => setDeleteConfirm(null)} variant="outlined">
-            Hủy
-          </Button>
-          <Button
-            onClick={() => deleteConfirm !== null && handleDelete(deleteConfirm)}
-            variant="contained"
-            color="error"
-          >
-            Xóa
-          </Button>
-        </DialogActions>
-      </Dialog>
-        </>
-      )}
+            {/* Delete Confirmation Dialog */}
+            <Dialog open={deleteConfirm !== null} onClose={() => setDeleteConfirm(null)} PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0', minWidth: 320 } }}>
+              <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>
+                Xác nhận xóa
+              </DialogTitle>
+              <DialogContent>
+                <Typography variant="body2" sx={{ color: '#475569' }}>
+                  Bạn có chắc chắn muốn xóa phòng khám này không? Hành động này không thể hoàn tác.
+                </Typography>
+              </DialogContent>
+              <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+                <Button onClick={() => setDeleteConfirm(null)} sx={{ textTransform: 'none', color: '#475569' }}>
+                  Hủy
+                </Button>
+                <Button
+                  onClick={() => deleteConfirm !== null && handleDelete(deleteConfirm)}
+                  variant="contained"
+                  color="error"
+                  sx={{ textTransform: 'none', borderRadius: 2 }}
+                >
+                  Xóa
+                </Button>
+              </DialogActions>
+            </Dialog>
+          </>
+        )}
+      </div>
     </div>
   );
 };

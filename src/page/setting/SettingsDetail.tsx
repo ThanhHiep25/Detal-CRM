@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Sun, Moon, ChevronLeft, Building2 } from "lucide-react"; // Icon từ lucide-react (có thể đổi sang MUI)
+import { Sun, Moon, ChevronLeft, Building2, Settings, Globe, Palette, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -78,85 +78,120 @@ const SettingsDetail: React.FC = () => {
   }
 
   return (
-    <div className="relative flex flex-col items-center justify-center  bg-white dark:bg-gray-800 p-9" style={
-      {
-        borderRadius: '10px',
-        minHeight: '100vh',
-        boxShadow: '0 0 10px rgba(0, 0, 0, 0.1)',
-      }
-    }>
-      <p className="absolute top-10 left-5 cursor-pointer w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-600 hover:bg-slate-300/80 flex items-center justify-center">
-        <ChevronLeft onClick={() => window.history.back()} />
-      </p>
-      <h1 className="font-semibold sm:text-4xl text-2xl text-gray-900 dark:text-white border-b pb-2 w-full text-center">
-        Cài đặt
-      </h1>
-
-      <div className="sm:w-3/4 w-full mt-5 space-y-6 p-4 border rounded-lg shadow-md">
-        {/* Ngôn ngữ */}
-        <div>
-          <p className="sm:text-lg text-sm font-medium text-gray-700 dark:text-gray-200">Ngôn ngữ</p>
-          <select
-            value={i18n.language}
-            onChange={(e) => changeLanguage(e.target.value)}
-            className="border-2 sm:text-lg text-sm border-gray-300 rounded-md w-full p-2 mt-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
-          >
-            <option value="vi">Tiếng Việt</option>
-            <option value="en">English</option>
-          </select>
-        </div>
-
-        {/* Chế độ */}
-        <div>
-          <p className="sm:text-lg text-sm font-medium text-gray-700 dark:text-gray-200 mb-3">Chế độ</p>
-          <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 p-4 sm:p-6">
+      <div className="max-w-3xl mx-auto space-y-5">
+        {/* Header */}
+        <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-2xl px-6 py-5 shadow-sm flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
             <button
-              className={`flex items-center gap-2 p-2 rounded-lg sm:text-lg text-sm transition ${theme === "light"
-                ? "bg-blue-500 text-white shadow-md"
-                : "bg-gray-300 dark:bg-gray-700 dark:text-gray-200"
-                }`}
-              onClick={() => setTheme("light")}
+              onClick={() => window.history.back()}
+              className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition flex-shrink-0"
+              aria-label="Quay lại"
             >
-              <Sun className="sm:w-5 sm:h-5 w-4 h-4" />
-              Light
+              <ChevronLeft className="w-4 h-4" />
             </button>
-
-            <button
-              className={`flex items-center gap-2 p-2 rounded-lg sm:text-lg text-sm transition ${theme === "dark"
-                ? "bg-blue-500 text-white shadow-md"
-                : "bg-gray-300 dark:bg-gray-700 dark:text-gray-200"
-                }`}
-              onClick={() => setTheme("dark")}
-            >
-              <Moon className="sm:w-5 sm:h-5 w-4 h-4" />
-              Dark
-            </button>
+            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 flex items-center justify-center text-blue-600 dark:text-blue-400 flex-shrink-0">
+              <Settings className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Cài đặt hệ thống</h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Tùy chỉnh ngôn ngữ, giao diện và cấu hình phòng khám</p>
+            </div>
           </div>
         </div>
 
-        {/* Quản lý thông tin phòng khám - Chỉ hiển thị cho Admin */}
-        {isAdmin && (
-          <div className="border-t pt-6">
-            <p className="sm:text-lg text-sm font-medium text-gray-700 dark:text-gray-200 mb-3">Quản lý</p>
-            <button
-              onClick={() => navigate('/dental-info')}
-              className="flex items-center gap-3 w-full p-3 rounded-lg border-2 border-blue-400 bg-blue-50 dark:bg-blue-900/30 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition"
+        {/* Settings Card */}
+        <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-2xl shadow-sm divide-y divide-slate-100 dark:divide-slate-700">
+          {/* Ngôn ngữ */}
+          <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                <Globe className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">Ngôn ngữ hiển thị</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Chọn ngôn ngữ sử dụng trên toàn hệ thống</p>
+              </div>
+            </div>
+            <select
+              value={i18n.language}
+              onChange={(e) => changeLanguage(e.target.value)}
+              className="border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-800 dark:text-slate-100 sm:w-48 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
             >
-              <Building2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-              <span className="text-blue-600 dark:text-blue-400 font-medium">Quản Lý Thông Tin Phòng Khám</span>
-            </button>
+              <option value="vi">Tiếng Việt</option>
+              <option value="en">English</option>
+            </select>
           </div>
-        )}
+
+          {/* Chế độ */}
+          <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                <Palette className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">Giao diện</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Chuyển đổi giữa chế độ sáng và tối</p>
+              </div>
+            </div>
+            <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-700 border border-slate-200/80 dark:border-slate-600 self-start sm:self-auto">
+              <button
+                type="button"
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition ${theme === "light"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                  }`}
+                onClick={() => setTheme("light")}
+              >
+                <Sun className="w-3.5 h-3.5" />
+                Sáng
+              </button>
+
+              <button
+                type="button"
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition ${theme === "dark"
+                  ? "bg-slate-900 text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                  }`}
+                onClick={() => setTheme("dark")}
+              >
+                <Moon className="w-3.5 h-3.5" />
+                Tối
+              </button>
+            </div>
+          </div>
+
+          {/* Quản lý thông tin phòng khám - Chỉ hiển thị cho Admin */}
+          {isAdmin && (
+            <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800">
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">Thông tin phòng khám</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Thiết lập tên phòng khám, mã cơ sở và địa chỉ hiển thị trên hóa đơn</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/dental-info')}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-sm transition self-start sm:self-auto"
+              >
+                Quản lý phòng khám
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Thông báo nếu không phải admin */}
         {!isAdmin && userRole && (
-          <div className="border-t pt-6">
-            <div className="p-4 rounded-lg border-2 border-yellow-300 bg-yellow-50 dark:bg-yellow-900/20">
-              <p className="text-sm text-yellow-800 dark:text-yellow-300 flex items-center gap-2">
-                <span className="text-lg">🔒</span>
-                Bạn không có quyền truy cập vào chức năng quản lý phòng khám. Chỉ quản trị viên mới có thể truy cập.
-              </p>
-            </div>
+          <div className="p-4 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-900/20">
+            <p className="text-sm text-amber-800 dark:text-amber-300 flex items-center gap-2">
+              <span className="text-base">🔒</span>
+              Bạn không có quyền truy cập vào chức năng quản lý phòng khám. Chỉ quản trị viên mới có thể truy cập.
+            </p>
           </div>
         )}
       </div>

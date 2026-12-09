@@ -5,7 +5,7 @@ import {
     // ShoppingBagOutlined,
     DataObject,
     //SentimentSatisfiedAlt,
-    //SettingsOutlined,
+    SettingsOutlined,
     InventoryOutlined,
     SpaOutlined,
     DashboardOutlined,
@@ -19,6 +19,7 @@ import {
 } from '@mui/icons-material';
 import Details from '../home/Details';
 import { ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 type MenuSubItem = {
     name: string;
@@ -43,6 +44,7 @@ const menuItems: MenuItem[] = [
         subItems: [
             // { name: 'Tài chính', page: 'tktc', index: 1 },
             { name: 'Dịch vụ', page: 'dichvutk', index: 2 },
+            { name: 'Hiệu suất nhân viên', page: 'hsnv', index: 101 },
         ],
         roles: ['ROLE_ADMIN']
     },
@@ -65,7 +67,7 @@ const menuItems: MenuItem[] = [
             { name: 'Đặt lịch hẹn', page: 'themLH', index: 18, roles: ['ROLE_ADMIN', 'ROLE_MANAGER'] },
             { name: 'Lịch hẹn trong ngày', page: 'lichTrongNgay', index: 19, roles: ['ROLE_ADMIN', 'ROLE_MANAGER'] },
             // { name: 'Lịch hẹn theo ngày', page: 'lichTrongThang', index: 20 },
-            { name: 'Lịch hẹn của tôi', page: 'lichTheoBacSi', index: 21, roles: ['ROLE_DENTIST'] },
+            { name: 'Lịch hẹn theo bác sĩ', page: 'lichTheoBacSi', index: 21, roles: ['ROLE_DENTIST', 'ROLE_ADMIN', 'ROLE_MANAGER'] },
             { name: 'Danh sách lịch hẹn', page: 'danhsachLH', index: 22, roles: ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_RECEPTIONIST'] },
             { name: 'Danh sách lịch tư vấn ', page: 'lichTuVan', index: 39, roles: ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_RECEPTIONIST'] },   
         ]
@@ -183,19 +185,20 @@ const menuItems: MenuItem[] = [
             { name: 'Thanh toán đơn hàng', page: 'lsdh', index: 32 },
         ],
         roles: ['ssss']
+    },
+    {
+        name: 'Cài đặt',
+        icon: SettingsOutlined,
+        id: 'settings',
+        subItems: [
+            { name: 'Cài đặt chung', page: '/settings', index: 33 },
+            { name: 'Thông tin phòng khám', page: '/dental-info', index: 34, roles: ['ROLE_ADMIN'] },
+        ]
     }
-    // {
-    //     name: 'Cài đặt',
-    //     icon: SettingsOutlined,
-    //     id: 'settings',
-    //     subItems: [
-    //         { name: 'Cài đặt chung', page: 'caidat', index: 33 },
-    //         // { name: 'Cài đặt tài khoản', page: 'taikhoan', index: 34 },
-    //     ]
-    // }
 ];
 
 const MenuDrawer: React.FC = () => {
+    const navigate = useNavigate();
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
     // Lấy toàn bộ thông tin user từ localStorage và chuẩn hóa role thành mảng
     const user = JSON.parse(localStorage.getItem('user') || '{}');
@@ -204,8 +207,17 @@ const MenuDrawer: React.FC = () => {
     const [currentPage, setCurrentPage] = useState<string>(() => {
         return localStorage.getItem('currentPage') || 'home';
     });
-    const [drawerOpen, setDrawerOpen] = useState(true);
+    const [drawerOpen, setDrawerOpen] = useState<boolean>(() =>
+        typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+    );
     const [open, setOpen] = useState<{ [key: string]: boolean }>({});
+
+    // Listen for mobile menu toggle from header Bar
+    useEffect(() => {
+        const onToggle = () => setDrawerOpen(prev => !prev);
+        window.addEventListener('app:toggle-menu', onToggle);
+        return () => window.removeEventListener('app:toggle-menu', onToggle);
+    }, []);
 
     // Listen for in-app navigation events (dispatched by appointment items)
     useEffect(() => {
@@ -232,13 +244,22 @@ const MenuDrawer: React.FC = () => {
 
 
     const handleToggle = (menuId: string) => {
+        if (!drawerOpen) {
+            setDrawerOpen(true);
+            setOpen(prevState => ({ ...prevState, [menuId]: true }));
+            return;
+        }
         setOpen(prevState => ({ ...prevState, [menuId]: !prevState[menuId] }));
     };
 
-    const toggleDrawer = () => setDrawerOpen(!drawerOpen);
+    const toggleDrawer = () => setDrawerOpen(prev => !prev);
     const handleNavigation = (page: string, index: number) => {
         if (window.innerWidth < 768) {
             setDrawerOpen(false);
+        }
+        if (page.startsWith('/')) {
+            navigate(page);
+            return;
         }
         setCurrentPage(page);
         setActiveIndex(index);
@@ -246,14 +267,42 @@ const MenuDrawer: React.FC = () => {
     };
 
     return (
-        <div className="flex sm:w-screen dark:bg-gray-800 bg-white text-gray-900 dark:text-white md:pb-10">
-            <div className={`flex flex-col ${drawerOpen ? 'sm:w-96 w-screen h-screen' : 'relative w-0'} transition-all duration-300`}>
-                <div className="flex items-center justify-end px-2 py-2 z-20">
-                    <button onClick={toggleDrawer} className={`p-4 rounded-full ${drawerOpen ? '' : 'absolute w-[70px] pl-8 top-0 left-[-20px]'} bg-white dark:bg-black hover:bg-gray-300`}>
-                        {drawerOpen ? <Menu /> : <ChevronRight />}
+        <div className="relative flex flex-1 min-h-0 w-full overflow-hidden dark:bg-gray-900 bg-gray-100 text-gray-900 dark:text-white">
+            {/* Mobile backdrop */}
+            {drawerOpen && (
+                <div
+                    onClick={() => setDrawerOpen(false)}
+                    className="fixed inset-0 top-14 bg-black/40 backdrop-blur-[1px] z-30 md:hidden"
+                    aria-hidden="true"
+                />
+            )}
+
+            {/* Sidebar: slide-over on mobile, collapsible rail on tablet/desktop */}
+            <aside
+                className={`flex flex-col flex-shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transition-all duration-300 ease-in-out
+                    fixed top-14 bottom-0 left-0 z-40 md:static md:top-auto md:bottom-auto md:h-full md:z-20
+                    ${drawerOpen
+                        ? 'translate-x-0 w-72 max-w-[85vw] md:w-64 lg:w-72'
+                        : '-translate-x-full w-72 md:translate-x-0 md:w-16'
+                    }`}
+            >
+                <div className={`flex items-center ${drawerOpen ? 'justify-between px-4' : 'justify-center px-2'} py-3 border-b border-gray-100 dark:border-gray-700/60 flex-shrink-0`}>
+                    {drawerOpen && (
+                        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                            Danh mục
+                        </span>
+                    )}
+                    <button
+                        onClick={toggleDrawer}
+                        aria-label={drawerOpen ? "Thu gọn menu" : "Mở rộng menu"}
+                        title={drawerOpen ? "Thu gọn menu" : "Mở rộng menu"}
+                        className="p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    >
+                        {drawerOpen ? <Menu className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
                     </button>
                 </div>
-                <div className={`overflow-y-auto ${drawerOpen ? 'sm:h-[75vh] h-[60vh] p-4' : 'overflow-hidden'} sm:h-[70vh] h-[60vh] max-h-full flex flex-col text-[18px]`}>
+
+                <nav className={`flex-1 min-h-0 overflow-y-auto ${drawerOpen ? 'p-3' : 'p-2'} space-y-1`}>
                     {menuItems.map(menuItem => {
                         // Kiểm tra quyền của người dùng cho menu chính (nếu có roles, yêu cầu ít nhất 1 role trùng)
                         if (menuItem.roles && menuItem.roles.length > 0) {
@@ -265,18 +314,27 @@ const MenuDrawer: React.FC = () => {
                         const isOpen = open[menuItem.id];
 
                         return (
-                            <div key={menuItem.id} className='text-[14px] sm:text-[16px]'>
+                            <div key={menuItem.id} className='text-sm'>
                                 <button
                                     onClick={() => handleToggle(menuItem.id)}
-                                    className="flex items-center w-full p-4 hover:bg-gray-200 hover:rounded-md"
+                                    title={!drawerOpen ? menuItem.name : undefined}
+                                    className={`flex items-center w-full rounded-lg font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700/70 transition-colors ${
+                                        drawerOpen ? 'justify-between px-3 py-2.5' : 'justify-center p-2.5'
+                                    }`}
                                 >
-                                    <IconComponent />
-                                    <span className={`ml-3 ${drawerOpen ? 'block' : 'hidden'}`}>{menuItem.name}</span>
+                                    <span className="flex items-center min-w-0">
+                                        <IconComponent className={`w-5 h-5 flex-shrink-0 transition-colors ${isOpen ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-gray-400'}`} />
+                                        {drawerOpen && <span className="ml-3 truncate">{menuItem.name}</span>}
+                                    </span>
+                                    {drawerOpen && (
+                                        <ChevronRight
+                                            className={`w-4 h-4 flex-shrink-0 text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
+                                        />
+                                    )}
                                 </button>
-                                {isOpen && (
-                                    <div className="ml-6 p-4  border-l-2 border-blue-400 rounded-r-md" style={{ display: drawerOpen ? 'block' : 'none' }}>
+                                {drawerOpen && isOpen && (
+                                    <div className="ml-4 mt-1 pl-3 py-1 border-l-2 border-blue-400/70 space-y-0.5">
                                         {menuItem.subItems?.map(subItem => {
-
                                             // Kiểm tra quyền của người dùng cho từng subItem (nhận cả array hoặc string từ user)
                                             if (subItem.roles && subItem.roles.length > 0) {
                                                 const allowedSub = userRoles.some(r => subItem.roles!.includes(r));
@@ -285,7 +343,11 @@ const MenuDrawer: React.FC = () => {
                                             return (
                                                 <button
                                                     key={subItem.index}
-                                                    className={`"block w-full p-2 text-start pl-6 hover:bg-gray-200 " ${activeIndex === subItem.index ? "bg-blue-500/50  text-white border-l-2 border-blue-700" : ""}`}
+                                                    className={`block w-full px-3 py-2 text-left rounded-lg text-sm transition-colors ${
+                                                        activeIndex === subItem.index
+                                                            ? "bg-blue-50 text-blue-700 font-semibold dark:bg-blue-950/60 dark:text-blue-300"
+                                                            : "text-slate-600 dark:text-gray-300 hover:bg-slate-100/80 dark:hover:bg-gray-700/60"
+                                                    }`}
                                                     onClick={() => handleNavigation(subItem.page, subItem.index)}
                                                 >
                                                     {subItem.name}
@@ -297,12 +359,13 @@ const MenuDrawer: React.FC = () => {
                             </div>
                         );
                     })}
-                </div>
-            </div>
+                </nav>
+            </aside>
 
-            <div className="w-screen max-w-fit-content">
+            {/* Main Content */}
+            <main className="flex-1 min-w-0 h-full overflow-hidden">
                 <Details currentPage={currentPage} />
-            </div>
+            </main>
         </div>
     );
 };

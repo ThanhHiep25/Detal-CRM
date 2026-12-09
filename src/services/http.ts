@@ -1,4 +1,6 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from "axios";
+import { DEMO_MODE } from "@/configs/demoConfig";
+import { getDemoResponse, handleDemoMutation } from "@/configs/demoData";
 
 // helper to read cookie by name (module scope so interceptors can reuse)
 const getCookie = (name: string) => {
@@ -29,6 +31,30 @@ export const http = axios.create({
   baseURL: import.meta.env.VITE_NEXT_PUBLIC_API_BASE_URL|| "http://localhost:8080",
   withCredentials: true,
   timeout: 15000,
+  ...(DEMO_MODE
+    ? {
+        adapter: async (config: InternalAxiosRequestConfig): Promise<AxiosResponse> => {
+          const method = (config.method || "get").toLowerCase();
+          console.info(`[demo] Blocked API ${method.toUpperCase()} -> ${config.url || ""}`);
+          if (method === "get" || method === "head" || method === "options") {
+            return {
+              data: getDemoResponse(config.url, config.params),
+              status: 200,
+              statusText: "OK",
+              headers: {},
+              config,
+            };
+          }
+          return {
+            data: handleDemoMutation(method, config.url, config.data),
+            status: 200,
+            statusText: "OK",
+            headers: {},
+            config,
+          };
+        },
+      }
+    : {}),
 });
 
 // Attach Authorization header from localStorage or cookies (supports access_token cookie)
@@ -121,7 +147,7 @@ http.interceptors.response.use(
 
       // If 401, try refresh token flow and retry original request
       const originalRequest = resp?.config as InternalAxiosRequestConfig & { _retry?: boolean } | undefined;
-      if (resp?.status === 401 && originalRequest && !originalRequest._retry) {
+      if (!DEMO_MODE && resp?.status === 401 && originalRequest && !originalRequest._retry) {
         originalRequest._retry = true;
 
         if (!isRefreshing) {

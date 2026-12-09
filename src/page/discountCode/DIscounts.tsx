@@ -8,10 +8,7 @@ import {
   DialogTitle,
   Grid,
   IconButton,
-  Paper,
-  Stack,
   TextField,
-  Chip,
   Typography,
   MenuItem,
   Select,
@@ -20,7 +17,7 @@ import {
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import AddIcon from '@mui/icons-material/Add';
+import { TicketPercent, Plus, Download, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import DiscountsAPI, { type Discount } from '../../services/discounts';
 import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
@@ -188,76 +185,199 @@ export default function DiscountsPage() {
     URL.revokeObjectURL(url);
   };
 
+  const filteredDiscounts = discounts.filter(d => {
+    const t = filterText.trim().toLowerCase();
+    if (t) {
+      if (!d.name?.toLowerCase().includes(t) && !(d.code || '').toLowerCase().includes(t)) return false;
+    }
+    if (filterStatus !== 'ALL' && String(d.status || '').toUpperCase() !== String(filterStatus).toUpperCase()) return false;
+    return true;
+  });
+
+  const activeCount = discounts.filter(d => String(d.status || '').toUpperCase() === 'ACTIVE').length;
+  const inactiveOrExpiredCount = discounts.length - activeCount;
+
   return (
-    <div className="p-4 bg-white rounded-xl ">
-
+    <div className="w-full space-y-5">
       {/* Header Section */}
-      <div className="bg-gradient-to-r mb-5 from-blue-500 via-indigo-500 to-cyan-500 text-white rounded-2xl shadow-lg p-6 flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="uppercase text-xs tracking-[0.2em] opacity-80">Quản lý</p>
-            <Typography variant="h5" fontWeight="bold" className="text-white">Danh sách mã giảm giá</Typography>
-
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+            <TicketPercent className="w-5 h-5" />
           </div>
-          <Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Tạo mới</Button>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Quản lý mã giảm giá</h1>
+            <p className="text-slate-500 text-sm mt-0.5">Thiết lập chương trình khuyến mãi, voucher và theo dõi hiệu lực</p>
+          </div>
+        </div>
+        <button
+          onClick={openCreate}
+          className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium shadow-sm transition-colors self-start md:self-auto"
+        >
+          <Plus className="w-4 h-4" />
+          Tạo mã mới
+        </button>
+      </div>
+
+      {/* KPI Summary */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng mã giảm giá</div>
+          <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{discounts.length}</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Đang hoạt động</div>
+          <div className="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">{activeCount}</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Ngừng / Hết hạn</div>
+          <div className="text-2xl font-bold text-slate-700 mt-1 tabular-nums">{inactiveOrExpiredCount}</div>
         </div>
       </div>
 
+      {/* Filter & Table Card */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
+            <input
+              type="text"
+              placeholder="Tìm theo tên hoặc mã code..."
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              className="border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-700 w-full sm:w-64 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+            />
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="ACTIVE">Đang hoạt động</option>
+              <option value="INACTIVE">Tạm ngừng</option>
+              <option value="EXPIRED">Đã hết hạn</option>
+            </select>
+            {(filterText || filterStatus !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => { setFilterText(''); setFilterStatus('ALL'); }}
+                className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
+              >
+                Đặt lại
+              </button>
+            )}
+          </div>
 
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-medium transition"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-500" />
+              Xuất CSV
+            </button>
+            <button
+              type="button"
+              disabled={selectionModel.length === 0}
+              onClick={() => openDeleteConfirm(selectionModel)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 disabled:opacity-45 disabled:pointer-events-none text-rose-600 border border-rose-200/80 rounded-xl text-xs font-medium transition"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Xóa chọn {selectionModel.length > 0 ? `(${selectionModel.length})` : ''}
+            </button>
+          </div>
+        </div>
 
-      <Paper sx={{ p: 2 }}>
-        <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
-          <TextField size="small" placeholder="Tìm kiếm theo tên" value={filterText} onChange={(e) => setFilterText(e.target.value)} sx={{ minWidth: 240 }} />
-          <FormControl size="small" sx={{ minWidth: 160 }}>
-            <InputLabel id="filter-status-label">Trạng thái</InputLabel>
-            <Select labelId="filter-status-label" label="Trạng thái" value={filterStatus} onChange={(e) => setFilterStatus(String((e.target as HTMLInputElement).value))}>
-              <MenuItem value="ALL">Tất cả</MenuItem>
-              <MenuItem value="ACTIVE">ACTIVE</MenuItem>
-              <MenuItem value="INACTIVE">INACTIVE</MenuItem>
-              <MenuItem value="EXPIRED">EXPIRED</MenuItem>
-            </Select>
-          </FormControl>
-          <Button variant="outlined" onClick={() => { exportCsv(); }}>Xuất CSV</Button>
-          <Button color="error" variant="outlined" disabled={selectionModel.length === 0} onClick={() => openDeleteConfirm(selectionModel)}>Xóa đã chọn</Button>
-        </Stack>
-        <Box sx={{ height: 440, width: '100%' }}>
+        <Box sx={{ height: 460, width: '100%' }}>
           <DataGrid
-            rows={discounts.filter(d => {
-              const t = filterText.trim().toLowerCase();
-              if (t) {
-                if (!d.name?.toLowerCase().includes(t) && !(d.code || '').toLowerCase().includes(t)) return false;
-              }
-              if (filterStatus !== 'ALL' && String(d.status || '').toUpperCase() !== String(filterStatus).toUpperCase()) return false;
-              return true;
-            })}
+            rows={filteredDiscounts}
             columns={[
-              { field: 'name', headerName: 'Tên', flex: 1 } as GridColDef,
-              { field: 'percent', headerName: 'Percent', width: 110, renderCell: (params: GridRenderCellParams) => (params.value ?? '-') } as GridColDef,
-              { field: 'amount', headerName: 'Amount', width: 140, renderCell: (params: GridRenderCellParams) => (params.value != null ? Number(params.value).toLocaleString('vi-VN') : '-') } as GridColDef,
-              { field: 'expiresAt', headerName: 'Hết hạn', width: 200, renderCell: (params: GridRenderCellParams) => (params.value ? new Date(String(params.value)).toLocaleString() : '-') } as GridColDef,
               {
-                field: 'status', headerName: 'Trạng thái', width: 140, renderCell: (params: GridRenderCellParams) => {
+                field: 'code',
+                headerName: 'Mã code',
+                width: 150,
+                renderCell: (params: GridRenderCellParams) => (
+                  <span className="inline-flex px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-800 font-mono text-xs font-semibold">
+                    {params.value || '-'}
+                  </span>
+                )
+              } as GridColDef,
+              { field: 'name', headerName: 'Tên chương trình', flex: 1, minWidth: 180 } as GridColDef,
+              {
+                field: 'percent',
+                headerName: 'Giảm (%)',
+                width: 110,
+                renderCell: (params: GridRenderCellParams) => (
+                  <span className="tabular-nums font-medium text-slate-700">
+                    {params.value != null ? `${params.value}%` : '-'}
+                  </span>
+                )
+              } as GridColDef,
+              {
+                field: 'amount',
+                headerName: 'Giảm (VNĐ)',
+                width: 140,
+                renderCell: (params: GridRenderCellParams) => (
+                  <span className="tabular-nums font-medium text-slate-700">
+                    {params.value != null ? `${Number(params.value).toLocaleString('vi-VN')} đ` : '-'}
+                  </span>
+                )
+              } as GridColDef,
+              {
+                field: 'expiresAt',
+                headerName: 'Hết hạn',
+                width: 180,
+                renderCell: (params: GridRenderCellParams) => (
+                  <span className="tabular-nums text-slate-500 text-xs">
+                    {params.value ? new Date(String(params.value)).toLocaleString('vi-VN') : '-'}
+                  </span>
+                )
+              } as GridColDef,
+              {
+                field: 'status',
+                headerName: 'Trạng thái',
+                width: 150,
+                renderCell: (params: GridRenderCellParams) => {
                   const v = String(params.value || '').toUpperCase();
-                  type ChipColor = 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning';
-                  type ChipVariant = 'filled' | 'outlined';
-                  const color: ChipColor = v === 'ACTIVE' ? 'success' : v === 'EXPIRED' ? 'error' : v === 'INACTIVE' ? 'default' : 'primary';
-                  const variant: ChipVariant = v === 'INACTIVE' ? 'outlined' : 'filled';
-                  return <Chip label={v} color={color} size="small" variant={variant} />;
+                  const cls = v === 'ACTIVE'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                    : v === 'EXPIRED'
+                      ? 'bg-rose-50 text-rose-700 border-rose-100'
+                      : 'bg-slate-100 text-slate-600 border-slate-200';
+                  const dot = v === 'ACTIVE' ? 'bg-emerald-500' : v === 'EXPIRED' ? 'bg-rose-500' : 'bg-slate-400';
+                  const label = v === 'ACTIVE' ? 'Hoạt động' : v === 'EXPIRED' ? 'Hết hạn' : 'Tạm ngừng';
+                  return (
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${cls}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+                      {label}
+                    </span>
+                  );
                 }
               } as GridColDef,
               {
-                field: 'actions', headerName: 'Hành động', width: 140, sortable: false, filterable: false, renderCell: (params: GridRenderCellParams) => {
+                field: 'actions',
+                headerName: 'Hành động',
+                width: 110,
+                sortable: false,
+                filterable: false,
+                align: 'right',
+                headerAlign: 'right',
+                renderCell: (params: GridRenderCellParams) => {
                   const row = params.row as Discount;
                   return (
-                    <>
-                      <IconButton size="small" onClick={() => openEdit(row)}><EditIcon /></IconButton>
-                      <IconButton size="small" color="error" onClick={() => doDelete(row.id)}><DeleteIcon /></IconButton>
-                    </>
+                    <div className="flex items-center justify-end gap-1">
+                      <IconButton size="small" onClick={() => openEdit(row)} title="Chỉnh sửa">
+                        <EditIcon fontSize="small" className="text-slate-400 hover:text-blue-600" />
+                      </IconButton>
+                      <IconButton size="small" onClick={() => doDelete(row.id)} title="Xóa">
+                        <DeleteIcon fontSize="small" className="text-slate-400 hover:text-rose-600" />
+                      </IconButton>
+                    </div>
                   );
                 }
               } as GridColDef
             ]}
-            pageSizeOptions={[5, 10, 25]}
+            pageSizeOptions={[5, 10, 25, 50]}
             initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
             pagination
             loading={loading}
@@ -265,58 +385,101 @@ export default function DiscountsPage() {
             rowSelectionModel={selectionModel}
             onRowSelectionModelChange={(newModel) => setSelectionModel(newModel as number[])}
             disableRowSelectionOnClick
+            sx={{
+              border: '1px solid #e2e8f0',
+              borderRadius: '12px',
+              fontFamily: 'inherit',
+              '& .MuiDataGrid-columnHeaders': {
+                backgroundColor: '#f8fafc',
+                color: '#475569',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                textTransform: 'uppercase',
+                letterSpacing: '0.04em',
+                borderBottom: '1px solid #e2e8f0',
+              },
+              '& .MuiDataGrid-cell': {
+                borderBottom: '1px solid #f1f5f9',
+                display: 'flex',
+                alignItems: 'center',
+              },
+              '& .MuiDataGrid-row:hover': {
+                backgroundColor: '#f8fafc',
+              },
+              '& .MuiDataGrid-footerContainer': {
+                borderTop: '1px solid #e2e8f0',
+              },
+            }}
           />
         </Box>
-      </Paper>
+      </div>
 
       {/* Confirmation dialog for deletes */}
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
-        <DialogTitle>Xác nhận xóa</DialogTitle>
+      <Dialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0', minWidth: 340 } }}
+      >
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>Xác nhận xóa</DialogTitle>
         <DialogContent>
-          <Typography>Bạn có chắc muốn xóa {confirmIds.length > 0 ? confirmIds.length : selectionModel.length} mã giảm giá?</Typography>
+          <Typography variant="body2" sx={{ color: '#475569' }}>
+            Bạn có chắc muốn xóa <strong>{confirmIds.length > 0 ? confirmIds.length : selectionModel.length}</strong> mã giảm giá đã chọn?
+          </Typography>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmOpen(false)}>Hủy</Button>
-          <Button color="error" variant="contained" onClick={handleConfirmDelete} disabled={confirmLoading}>{confirmLoading ? 'Đang xóa...' : 'Xóa'}</Button>
+        <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+          <Button onClick={() => setConfirmOpen(false)} sx={{ textTransform: 'none', color: '#475569' }}>Hủy</Button>
+          <Button color="error" variant="contained" onClick={handleConfirmDelete} disabled={confirmLoading} sx={{ textTransform: 'none', borderRadius: 2 }}>
+            {confirmLoading ? 'Đang xóa...' : 'Xóa'}
+          </Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={open} onClose={close} maxWidth="sm" fullWidth>
-        <DialogTitle>{editing?.id ? 'Chỉnh sửa mã giảm giá' : 'Tạo mã giảm giá'}</DialogTitle>
-        <DialogContent>
-          <Box sx={{ mt: 1 }}>
+      <Dialog
+        open={open}
+        onClose={close}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 3, border: '1px solid #e2e8f0' } }}
+      >
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.05rem', color: '#0f172a' }}>
+          {editing?.id ? 'Chỉnh sửa mã giảm giá' : 'Tạo mã giảm giá mới'}
+        </DialogTitle>
+        <DialogContent dividers sx={{ borderColor: '#f1f5f9' }}>
+          <Box sx={{ mt: 0.5 }}>
             <Grid container spacing={2}>
               <Grid item xs={12}>
-                <TextField fullWidth label="Tên" value={editing?.name || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), name: e.target.value }))} />
+                <TextField fullWidth size="small" label="Tên chương trình" value={editing?.name || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), name: e.target.value }))} />
               </Grid>
               <Grid item xs={12} sm={6}>
-                <TextField fullWidth label="Mã (code)" value={editing?.code || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), code: e.target.value }))} />
+                <TextField fullWidth size="small" label="Mã (code)" value={editing?.code || ''} onChange={(e) => setEditing(s => ({ ...(s || {}), code: e.target.value }))} />
               </Grid>
               <Grid item xs={12} sm={6}>
-                <TextField fullWidth type="number" label="Percent (%)" value={editing?.percent ?? ''} onChange={(e) => setEditing(s => ({ ...(s || {}), percent: e.target.value === '' ? undefined : Number(e.target.value) }))} />
+                <TextField fullWidth size="small" type="number" label="Percent (%)" value={editing?.percent ?? ''} onChange={(e) => setEditing(s => ({ ...(s || {}), percent: e.target.value === '' ? undefined : Number(e.target.value) }))} />
               </Grid>
               <Grid item xs={12} sm={6}>
-                <TextField fullWidth type="number" label="Amount (VND)" value={editing?.amount ?? ''} onChange={(e) => setEditing(s => ({ ...(s || {}), amount: e.target.value === '' ? undefined : Number(e.target.value) }))} />
+                <TextField fullWidth size="small" type="number" label="Amount (VND)" value={editing?.amount ?? ''} onChange={(e) => setEditing(s => ({ ...(s || {}), amount: e.target.value === '' ? undefined : Number(e.target.value) }))} />
               </Grid>
               <Grid item xs={12} sm={6}>
-                <TextField fullWidth label="Hết hạn" type="datetime-local" value={editing?.expiresAt ? new Date(editing.expiresAt).toISOString().slice(0, 16) : ''} onChange={(e) => setEditing(s => ({ ...(s || {}), expiresAt: e.target.value ? new Date(e.target.value).toISOString() : undefined }))} InputLabelProps={{ shrink: true }} />
+                <TextField fullWidth size="small" label="Hết hạn" type="datetime-local" value={editing?.expiresAt ? new Date(editing.expiresAt).toISOString().slice(0, 16) : ''} onChange={(e) => setEditing(s => ({ ...(s || {}), expiresAt: e.target.value ? new Date(e.target.value).toISOString() : undefined }))} InputLabelProps={{ shrink: true }} />
               </Grid>
               <Grid item xs={12} sm={6}>
-                <FormControl fullWidth>
+                <FormControl fullWidth size="small">
                   <InputLabel id="status-label">Trạng thái</InputLabel>
                   <Select labelId="status-label" label="Trạng thái" value={editing?.status || 'ACTIVE'} onChange={(e) => setEditing(s => ({ ...(s || {}), status: String(e.target.value) }))}>
-                    <MenuItem value="ACTIVE">ACTIVE</MenuItem>
-                    <MenuItem value="INACTIVE">INACTIVE</MenuItem>
-                    <MenuItem value="EXPIRED">EXPIRED</MenuItem>
+                    <MenuItem value="ACTIVE">Hoạt động (ACTIVE)</MenuItem>
+                    <MenuItem value="INACTIVE">Tạm ngừng (INACTIVE)</MenuItem>
+                    <MenuItem value="EXPIRED">Hết hạn (EXPIRED)</MenuItem>
                   </Select>
                 </FormControl>
               </Grid>
             </Grid>
           </Box>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={close}>Hủy</Button>
-          <Button variant="contained" onClick={save}>{editing?.id ? 'Lưu' : 'Tạo'}</Button>
+        <DialogActions sx={{ px: 3, py: 2, bgcolor: '#f8fafc' }}>
+          <Button onClick={close} sx={{ textTransform: 'none', color: '#475569' }}>Hủy</Button>
+          <Button variant="contained" onClick={save} sx={{ textTransform: 'none', borderRadius: 2, bgcolor: '#0f172a', '&:hover': { bgcolor: '#1e293b' } }}>
+            {editing?.id ? 'Lưu thay đổi' : 'Tạo mã'}
+          </Button>
         </DialogActions>
       </Dialog>
     </div>

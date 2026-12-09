@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-// Using Tailwind for modal styling; MUI imports removed
+import { CalendarCheck, User, Stethoscope, Clock, MapPin, FileText, X } from 'lucide-react';
 import { Appointment, statusColors } from '@/data/data';
 import type { AppointmentItem } from '@/services/appointments';
 
@@ -92,81 +92,124 @@ export function AppointmentDetailModal({ open, onClose, appointment, fullScreen 
   const colors = statusColors[status] || statusColors.confirmed;
 
   return (
-    // Overlay
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} />
 
-  {/* Modal panel */}
-  <div className={fullScreen ? "relative bg-white w-full h-full mx-0" : "relative bg-white rounded-xl shadow-lg w-full max-w-2xl mx-4"}>
-        <div className={fullScreen ? "flex items-center justify-between px-4 py-3" : "flex items-center justify-between px-4 py-3 border-b"}>
-          <h3 className="text-lg font-semibold">Chi tiết lịch hẹn</h3>
-          <button onClick={onClose} className="text-sm text-gray-600 hover:text-gray-800">Đóng</button>
+      <div className={fullScreen
+        ? "relative bg-white w-full h-full flex flex-col overflow-hidden"
+        : "relative bg-white rounded-2xl shadow-2xl border border-slate-200/80 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+      }>
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-white">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+              <CalendarCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-semibold text-slate-900">Chi tiết lịch hẹn</h3>
+                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-medium tabular-nums">#{view.id}</span>
+              </div>
+              <p className="text-xs text-slate-500">Thông tin chi tiết ca khám & điều trị</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"
+              style={{ backgroundColor: colors.light, color: colors.text, border: `1px solid ${colors.main}40` }}
+            >
+              {view.status || 'CONFIRMED'}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Đóng"
+              className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        <div className="px-4 py-4 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <div className="text-xs text-gray-500">Khách hàng</div>
-              <div className="text-sm font-medium text-gray-900">{view.customerName || 'Khách hàng'}</div>
-              {view.customerEmail ? <div className="text-xs text-gray-500">{view.customerEmail}</div> : null}
+        {/* Body */}
+        <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-100 flex items-start gap-3">
+              <User className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Khách hàng</div>
+                <div className="text-sm font-semibold text-slate-900 mt-0.5 truncate">{view.customerName || 'Khách hàng'}</div>
+                {view.customerEmail && <div className="text-xs text-slate-500 truncate mt-0.5">{view.customerEmail}</div>}
+              </div>
             </div>
 
-            <div>
-              <div className="text-xs text-gray-500">Dịch vụ</div>
-              <div className="text-sm text-gray-900">{view.service || '-'}</div>
+            <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-100 flex items-start gap-3">
+              <Stethoscope className="w-4 h-4 text-teal-500 mt-0.5 flex-shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Dịch vụ</div>
+                <div className="text-sm font-semibold text-slate-900 mt-0.5">{view.service || '-'}</div>
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <div className="text-xs text-gray-500">Thời gian</div>
-              <div className="text-sm text-gray-900">{view.startTime ?? '-'}{view.endTime ? ` — ${view.endTime}` : ''}</div>
-              {view.estimatedMinutes ? <div className="text-xs text-gray-500">Thời lượng: {view.estimatedMinutes} phút</div> : null}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-100 flex items-start gap-3">
+              <Clock className="w-4 h-4 text-indigo-500 mt-0.5 flex-shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Thời gian</div>
+                <div className="text-sm font-medium text-slate-900 mt-0.5 tabular-nums">
+                  {view.startTime ?? '-'}{view.endTime ? ` — ${view.endTime}` : ''}
+                </div>
+                {view.estimatedMinutes ? (
+                  <div className="text-xs text-slate-500 mt-0.5">Thời lượng: {view.estimatedMinutes} phút</div>
+                ) : null}
+              </div>
             </div>
-            <div>
-              <div className="text-xs text-gray-500">Bác sĩ / Phụ tá</div>
-              <div className="text-sm text-gray-900">{view.dentistName ?? '-'}{view.assistantName ? ` / ${view.assistantName}` : ''}</div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-100 flex items-start gap-3">
+              <User className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Bác sĩ / Phụ tá</div>
+                <div className="text-sm font-medium text-slate-900 mt-0.5">
+                  {view.dentistName ?? '-'}{view.assistantName ? ` / ${view.assistantName}` : ''}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div>
-            <div className="text-xs text-gray-500">Chi nhánh</div>
-            <div className="text-sm text-gray-900">{view.branchName ?? '-'}</div>
+          <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-100 flex items-start gap-3">
+            <MapPin className="w-4 h-4 text-rose-500 mt-0.5 flex-shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Chi nhánh</div>
+              <div className="text-sm font-medium text-slate-900 mt-0.5">{view.branchName ?? 'Chi nhánh mặc định'}</div>
+            </div>
           </div>
 
           {view.notes ? (
-            <div>
-              <div className="text-xs text-gray-500">Ghi chú</div>
-              <div className="text-sm text-gray-900">{view.notes}</div>
+            <div className="p-3.5 rounded-xl bg-amber-50/50 border border-amber-100 flex items-start gap-3">
+              <FileText className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-amber-700/80">Ghi chú</div>
+                <div className="text-sm text-slate-800 mt-0.5 whitespace-pre-wrap">{view.notes}</div>
+              </div>
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <div className="text-xs text-gray-500">Tạo lúc</div>
-              <div className="text-sm text-gray-900">{view.createdAt ? new Date(view.createdAt).toLocaleString() : '-' }</div>
-            </div>
-            <div>
-              <div className="text-xs text-gray-500">Cập nhật</div>
-              <div className="text-sm text-gray-900">{view.updatedAt ? new Date(view.updatedAt).toLocaleString() : '-'}</div>
-            </div>
-          </div>
-
-          <div>
-            <div className="text-xs text-gray-500">Trạng thái</div>
-            <div className="mt-1">
-              <span
-                className="inline-flex items-center px-2 py-0.5 rounded text-sm font-medium"
-                style={{ backgroundColor: colors.light, color: colors.text, border: `1px solid ${colors.main}` }}
-              >
-                {view.status}
-              </span>
-            </div>
+          <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-400">
+            <span>Tạo lúc: {view.createdAt ? new Date(view.createdAt).toLocaleString('vi-VN') : '-'}</span>
+            <span>Cập nhật: {view.updatedAt ? new Date(view.updatedAt).toLocaleString('vi-VN') : '-'}</span>
           </div>
         </div>
 
-        <div className={fullScreen ? "flex justify-end px-4 py-3" : "flex justify-end px-4 py-3 border-t"}>
-          <button onClick={onClose} className="px-3 py-1 rounded bg-gray-100 text-sm text-gray-800 hover:bg-gray-200">Đóng</button>
+        {/* Footer */}
+        <div className="flex justify-end px-6 py-3.5 border-t border-slate-100 bg-slate-50/60">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white transition-colors shadow-sm"
+          >
+            Đóng
+          </button>
         </div>
       </div>
     </div>

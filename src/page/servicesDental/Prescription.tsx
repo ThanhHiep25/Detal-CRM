@@ -3,44 +3,31 @@ import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import {
   Box,
-  Button,
-  Grid,
   TextField,
   Typography,
   Select,
   MenuItem,
   FormControl,
   InputLabel,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  Divider,
-  TextareaAutosize,
   Avatar,
   CircularProgress,
   IconButton,
-
-    Popover,
-    List,
-    ListItemButton,
-    ListItemText,
+  Popover,
+  List,
+  ListItemButton,
+  ListItemText,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import ListIcon from '@mui/icons-material/List';
+import { FileText, Plus, Printer, Download, Save } from 'lucide-react';
 import { AppointmentAPI, type AppointmentItem } from '../../services/appointments';
 import { DrugAPI, type DrugItem } from '../../services/drugs';
 import PrescriptionSampleAPI, { type PrescriptionSample } from '../../services/prescriptionSample';
 import PrescriptionAPI, { type Prescription, type PrescriptionDrug } from '../../services/prescription';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 // Use local html2pdf bundle (installed via package.json)
 import html2pdf from 'html2pdf.js';
 import DiscountsAPI, { type Discount } from '../../services/discounts';
-import ListIcon from '@mui/icons-material/List';
 
 export default function PrescriptionPage() {
   const theme = useTheme();
@@ -498,121 +485,151 @@ export default function PrescriptionPage() {
   };
 
   return (
-    <div className="p-4 bg-white rounded-xl">
-         {/* Header Section */}
-        <div className="bg-gradient-to-r mb-5 from-blue-500 via-indigo-500 to-cyan-500 text-white rounded-2xl shadow-lg p-6 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="uppercase text-xs tracking-[0.2em] opacity-80">Khởi tạo</p>
-              <Typography variant="h5" fontWeight="bold" className="text-white">Đơn thuốc</Typography>
-            </div>
+    <div className="w-full space-y-5">
+
+      {/* Header Section */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+            <FileText className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Khởi tạo đơn thuốc</h1>
+            <p className="text-slate-500 text-sm mt-0.5">Chọn lịch hẹn, kê đơn thuốc, áp dụng mã giảm giá và xuất bản in PDF</p>
           </div>
         </div>
-      <ToastContainer />
-      <Grid container spacing={2}>
-        <Grid item xs={12} md={5}>
-          <Paper sx={{ p: 2 }}>
-            <Stack spacing={2}>
-              <FormControl fullWidth size="small">
-                <InputLabel id="appt-select-label">Chọn lịch hẹn</InputLabel>
-                <Select labelId="appt-select-label" value={selectedAppointmentId} label="Chọn lịch hẹn" onChange={(e) => setSelectedAppointmentId(Number(e.target.value))}>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={printPrescription}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-sm font-medium transition"
+          >
+            <Printer className="w-4 h-4 text-slate-500" />
+            In đơn
+          </button>
+          <button
+            type="button"
+            onClick={exportPrescriptionPdf}
+            disabled={exportingPdf}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded-xl text-sm font-medium shadow-sm transition"
+          >
+            {exportingPdf ? <CircularProgress size={16} color="inherit" /> : <Download className="w-4 h-4" />}
+            {exportingPdf ? 'Đang xuất...' : 'Xuất PDF'}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left: Form */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+          <div>
+            <FormControl fullWidth size="small">
+              <InputLabel id="appt-select-label">Chọn lịch hẹn</InputLabel>
+              <Select labelId="appt-select-label" value={selectedAppointmentId} label="Chọn lịch hẹn" onChange={(e) => setSelectedAppointmentId(Number(e.target.value))}>
+                <MenuItem value="">-- Chọn lịch hẹn --</MenuItem>
+                {appointments.map(a => (
+                  a.status === 'COMPLETED' || a.status === 'CANCELLED' ? null :
+                    <MenuItem key={a.id} value={a.id} sx={{ flexDirection: 'row', alignItems: 'center', gap: 1 }}>
+                      <Avatar sx={{ width: 24, height: 24, mr: 1, fontSize: 12, bgcolor: '#eff6ff', color: '#2563eb' }}>{(a.customerName || a.customerUsername || 'K').charAt(0).toUpperCase()}</Avatar>
+                      <Box>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{a.customerName || a.customerUsername || a.customerEmail || 'Khách'}</Typography>
+                        <Typography variant="caption" color="textSecondary">{a.serviceName || ''} | {new Date(a.scheduledTime || 0).toLocaleString('vi-VN')}</Typography>
+                      </Box>
+                    </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {selectedAppointmentId ? (
+              <div className="mt-3 p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-2">
+                {(() => {
+                  const ap = appointments.find(x => x.id === selectedAppointmentId);
+                  if (!ap) return null;
+                  return (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Khách hàng</span>
+                        {ap.branchName && <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">{ap.branchName}</span>}
+                      </div>
+                      <div className="text-sm font-semibold text-slate-900">{ap.customerName}</div>
+                      {ap.customerEmail && <div className="text-xs text-slate-500">{ap.customerEmail}</div>}
+                      <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs text-slate-600">
+                        <span className="font-medium text-blue-700">{ap.serviceName || 'Khám tổng quát'}</span>
+                        <span className="tabular-nums text-slate-500">{new Date(ap.scheduledTime || 0).toLocaleString('vi-VN')}</span>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            ) : (
+              <div className="mt-2 text-xs text-slate-400">Vui lòng chọn lịch hẹn để tự động điền thông tin bệnh nhân & bác sĩ</div>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-slate-100">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tình trạng chẩn đoán</label>
+            <textarea
+              rows={3}
+              placeholder="Nhập tình trạng chẩn đoán..."
+              value={prescription.content || ''}
+              onChange={(e) => setPrescription({ ...prescription, content: e.target.value })}
+              className="w-full border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+            />
+          </div>
+
+          {/* Add Drug & Sample */}
+          <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-2.5">
+            <div className="text-xs font-semibold text-slate-700">Thêm thuốc vào đơn</div>
+            <div className="flex gap-2 items-center">
+              <FormControl size="small" sx={{ flex: 1, bgcolor: 'white', borderRadius: 2 }}>
+                <InputLabel id="drug-select-label">Chọn thuốc</InputLabel>
+                <Select labelId="drug-select-label" label="Chọn thuốc" value={selectedDrugId} onChange={(e) => setSelectedDrugId(Number(e.target.value) || '')}>
                   <MenuItem value="">-- Chọn --</MenuItem>
-                  {appointments.map(a => (
-                    a.status === 'COMPLETED' || a.status === 'CANCELLED' ? null :
-                      <MenuItem key={a.id} value={a.id}
-                        sx={{
-                          color: a.status === 'COMPLETED' ? 'green' : a.status === 'CANCELLED' ? 'red' : 'inherit',
-                          flexDirection: 'row ', alignItems: 'center', gap: 1
-                        }}
-                      >
-                        {/* {`${a.id} - ${a.customerName || a.customerUsername || a.customerEmail || 'Khách'} | ${a.serviceName || ''} | ${new Date(a.scheduledTime || 0).toLocaleString()}`}  */}
-                        <Avatar sx={{ width: 24, height: 24, mr: 1, fontSize: 12 }}>{(a.customerName || a.customerUsername || 'K').charAt(0).toUpperCase()}</Avatar>
-                        <Box>
-                          <Typography variant="body2" sx={{ fontWeight: 'bold' }}>{a.customerName || a.customerUsername || a.customerEmail || 'Khách'}</Typography>
-                          <Typography variant="caption" color="textSecondary">{a.serviceName || ''} | {new Date(a.scheduledTime || 0).toLocaleString()}</Typography>
-                        </Box>
-                      </MenuItem>
+                  {drugs.map(d => (
+                    <MenuItem key={d.id} value={d.id}>
+                      {d.name}{typeof d.price === 'number' ? ` — ${new Intl.NumberFormat('vi-VN').format(d.price)} ${d.priceUnit || 'đ'}` : ''}
+                    </MenuItem>
                   ))}
                 </Select>
               </FormControl>
 
-              {/* Appointment preview */}
-              {selectedAppointmentId ? (
-                <Paper variant="outlined" sx={{ p: 2, mt: 2, bgcolor: '#fafafa' }}>
-                  {(() => {
-                    const ap = appointments.find(x => x.id === selectedAppointmentId);
-                    if (!ap) return null;
-                    return (
-                      <div>
-                        <Typography variant="subtitle2">Thông tin khách</Typography>
-                        <Typography variant="body2">{ap.customerName}</Typography>
-                        <Typography variant="body2" color="textSecondary">{ap.customerEmail || ''}{ap.branchName ? ` • ${ap.branchName}` : ''}</Typography>
-                        <Divider sx={{ my: 1 }} />
-                        <Typography variant="subtitle2">Thông tin lịch</Typography>
-                        <Typography variant="body2">{ap.serviceName || ''}</Typography>
-                        <Typography variant="body2" color="textSecondary">{new Date(ap.scheduledTime || 0).toLocaleString()}</Typography>
-                      </div>
-                    );
-                  })()}
-                </Paper>
-              ) : (
-                <Typography variant="caption" color="text.secondary" sx={{ mt: 1 }}>Chưa chọn lịch hẹn</Typography>
-              )}
-
-              <Divider />
-
-              <Typography variant="subtitle2">Tình trạng chuẩn đoán:</Typography>
-              <TextareaAutosize
-                minRows={4}
-                placeholder="Nhập tình trạng chuẩn đoán..."
-                value={prescription.content || ''}
-                onChange={(e) => setPrescription({ ...prescription, content: e.target.value })}
-                style={{
-                  width: '100%', padding: 8, border: '1px solid #ccc', borderRadius: 4, resize: 'vertical'
-
-                }}
+              <input
+                type="number"
+                min={1}
+                value={addQty}
+                onChange={(e) => setAddQty(Math.max(1, Number(e.target.value || 1)))}
+                className="w-16 border border-slate-200 bg-white rounded-xl px-2 py-2 text-sm text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
 
-              <Divider />
-
-
-              <Typography variant="subtitle2">Thêm thuốc</Typography>
-              <Stack direction="row" spacing={1} alignItems="center">
-                <FormControl size="small" sx={{ flex: 1 }}>
-                  <InputLabel id="drug-select-label">Chọn thuốc</InputLabel>
-                  <Select labelId="drug-select-label" label="Chọn thuốc" value={selectedDrugId} onChange={(e) => setSelectedDrugId(Number(e.target.value) || '')}>
-                    <MenuItem value="">-- Chọn --</MenuItem>
-                    {drugs.map(d => (
-                      <MenuItem key={d.id} value={d.id}>
-                        {d.name}{typeof d.price === 'number' ? ` — ${new Intl.NumberFormat('vi-VN').format(d.price)} ${d.priceUnit || 'đ'}` : ''}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-
-                <TextField size="small" type="number" inputProps={{ min: 1 }} sx={{ width: 96 }} value={addQty} onChange={(e) => setAddQty(Math.max(1, Number(e.target.value || 1)))} />
-                <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => {
+              <button
+                type="button"
+                onClick={() => {
                   if (!selectedDrugId) {
                     toast.error('Vui lòng chọn thuốc để thêm');
                     return;
                   }
                   addDrugToPrescription(Number(selectedDrugId), addQty);
                   setSelectedDrugId('');
-                }}>Thêm</Button>
-              </Stack>
+                }}
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-medium transition"
+              >
+                <Plus className="w-3.5 h-3.5" /> Thêm
+              </button>
+            </div>
 
-              {/* Optional: apply a saved prescription sample into this prescription */}
-              <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
-                <FormControl size="small" sx={{ flex: 1 }}>
-                  <InputLabel id="sample-select-label">Áp dụng mẫu (tuỳ chọn)</InputLabel>
-                  <Select labelId="sample-select-label" label="Áp dụng mẫu (tuỳ chọn)" value={selectedSampleId} onChange={(e) => setSelectedSampleId(Number(e.target.value) || '')}>
-                    <MenuItem value="">-- Không áp dụng --</MenuItem>
-                    {samples.map(s => (
-                      <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-                <Button size="small" variant="outlined" onClick={async () => {
+            <div className="flex gap-2 items-center pt-1">
+              <FormControl size="small" sx={{ flex: 1, bgcolor: 'white', borderRadius: 2 }}>
+                <InputLabel id="sample-select-label">Áp dụng mẫu (tuỳ chọn)</InputLabel>
+                <Select labelId="sample-select-label" label="Áp dụng mẫu (tuỳ chọn)" value={selectedSampleId} onChange={(e) => setSelectedSampleId(Number(e.target.value) || '')}>
+                  <MenuItem value="">-- Không áp dụng --</MenuItem>
+                  {samples.map(s => (
+                    <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <button
+                type="button"
+                onClick={async () => {
                   if (!selectedSampleId) { toast.info('Chọn mẫu để áp dụng'); return; }
                   try {
                     const res = await PrescriptionSampleAPI.getSample(Number(selectedSampleId));
@@ -633,241 +650,266 @@ export default function PrescriptionPage() {
                     console.error('apply sample failed', err);
                     toast.error('Áp dụng mẫu thất bại');
                   }
-                }}>Áp dụng mẫu</Button>
-              </Stack>
+                }}
+                className="px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-medium transition whitespace-nowrap"
+              >
+                Áp dụng mẫu
+              </button>
+            </div>
+          </div>
 
-              <Divider />
-
-              <Typography variant="subtitle2">Thuốc trong đơn</Typography>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Thuốc</TableCell>
-                      <TableCell sx={{ width: 100 }}>Số lượng</TableCell>
-                      <TableCell sx={{ width: 140 }}>Đơn giá</TableCell>
-                      <TableCell sx={{ width: 130 }}>Thành tiền</TableCell>
-                      <TableCell>Ghi chú</TableCell>
-                      <TableCell sx={{ width: 64 }} align="center">&nbsp;</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {(prescription.drugs || []).map((pd, idx) => {
-                      // Ưu tiên lấy drugPrice từ response, fallback sang prices map
+          {/* Drugs in prescription */}
+          <div className="border border-slate-200/80 rounded-xl overflow-hidden">
+            <div className="px-3.5 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Thuốc trong đơn</span>
+              <span className="text-xs text-slate-500 tabular-nums">{(prescription.drugs || []).length} loại</span>
+            </div>
+            <div className="overflow-x-auto max-h-[260px]">
+              <table className="min-w-full text-xs">
+                <thead className="bg-slate-50/60 text-slate-500 border-b border-slate-100">
+                  <tr>
+                    <th className="py-2 px-3 text-left font-semibold">Thuốc</th>
+                    <th className="py-2 px-2 text-center font-semibold w-16">SL</th>
+                    <th className="py-2 px-2 text-right font-semibold">Thành tiền</th>
+                    <th className="py-2 px-2 text-left font-semibold">Ghi chú</th>
+                    <th className="py-2 px-2 text-center w-8"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(prescription.drugs || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-slate-400">Chưa có thuốc nào trong đơn</td>
+                    </tr>
+                  ) : (
+                    (prescription.drugs || []).map((pd, idx) => {
                       const unitPrice = pd.drugPrice ?? prices[pd.drugId || 0] ?? 0;
-                      // Ưu tiên lấy priceUnit từ response, fallback sang drugs catalog
-                      const unit = pd.priceUnit || drugs.find(d => d.id === pd.drugId)?.priceUnit || 'đ';
-                      // Ưu tiên lấy lineTotal từ response, fallback sang tính toán
                       const lineTotal = pd.lineTotal ?? (unitPrice * (pd.quantity || 0));
                       return (
-                        <TableRow key={idx}>
-                          <TableCell>{(pd.drugName || drugs.find(d => d.id === pd.drugId)?.name || pd.drugId)}</TableCell>
-                          <TableCell>
-                            <TextField size="small" type="number" inputProps={{ min: 1 }} value={pd.quantity ?? 1} onChange={(e) => updateDrugEntry(idx, { quantity: Math.max(1, Number(e.target.value || 1)) })} sx={{ width: 96 }} />
-                          </TableCell>
-                          <TableCell>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                              <Typography variant="body2">{new Intl.NumberFormat('vi-VN').format(unitPrice)}</Typography>
-                              <Typography variant="body2">/{unit}</Typography>
-                            </Box>
-                          </TableCell>
-                          <TableCell>
-                            <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                              {new Intl.NumberFormat('vi-VN').format(lineTotal)} đ
-                            </Typography>
-                          </TableCell>
-                          <TableCell>
-                            <TextField size="small" value={pd.note || ''} onChange={(e) => updateDrugEntry(idx, { note: e.target.value })} fullWidth />
-                          </TableCell>
-                          <TableCell align="center">
-                            <IconButton size="small" color="error" onClick={() => removeDrug(idx)} title="Xóa thuốc">
-                              <DeleteIcon fontSize="small" />
+                        <tr key={idx} className="hover:bg-slate-50/60">
+                          <td className="py-2 px-3 font-medium text-slate-800">{pd.drugName || drugs.find(d => d.id === pd.drugId)?.name || pd.drugId}</td>
+                          <td className="py-2 px-2 text-center">
+                            <input
+                              type="number"
+                              min={1}
+                              value={pd.quantity ?? 1}
+                              onChange={(e) => updateDrugEntry(idx, { quantity: Math.max(1, Number(e.target.value || 1)) })}
+                              className="w-12 border border-slate-200 rounded-lg px-1.5 py-1 text-center tabular-nums"
+                            />
+                          </td>
+                          <td className="py-2 px-2 text-right font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                            {new Intl.NumberFormat('vi-VN').format(lineTotal)} đ
+                          </td>
+                          <td className="py-2 px-2">
+                            <input
+                              type="text"
+                              placeholder="Liều dùng..."
+                              value={pd.note || ''}
+                              onChange={(e) => updateDrugEntry(idx, { note: e.target.value })}
+                              className="w-full min-w-[80px] border border-slate-200 rounded-lg px-2 py-1 text-xs"
+                            />
+                          </td>
+                          <td className="py-2 px-2 text-center">
+                            <IconButton size="small" onClick={() => removeDrug(idx)} title="Xóa thuốc">
+                              <DeleteIcon fontSize="small" className="text-slate-400 hover:text-rose-600" />
                             </IconButton>
-                          </TableCell>
-                        </TableRow>
+                          </td>
+                        </tr>
                       );
-                    })}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-              {/* Totals & discounts */}
-              {(() => {
-                const totals = computeTotals();
-                return (
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}>
-
-                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                      <TextField size="small" label="Mã giảm giá" value={prescription.discountCode ?? ''} onChange={(e) => setPrescription({ ...prescription, discountCode: e.target.value })} sx={{ width: 200 }} />
-                      {/* <Button size="small" variant="outlined" onClick={() => applyDiscountCode(prescription.discountCode || '')}>Áp dụng</Button> */}
-                      <IconButton size="small" onClick={openDiscountList} title="Chọn mã giảm giá">
-                        <ListIcon />
-                      </IconButton>
-                      <Popover open={Boolean(discountAnchorEl)} anchorEl={discountAnchorEl} onClose={closeDiscountList} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
-                        <Box sx={{ width: 320, maxHeight: 320, overflow: 'auto' }}>
-                          {discountsLoading ? (
-                            <Box sx={{ p: 2, display: 'flex', justifyContent: 'center' }}><CircularProgress size={20} /></Box>
-                          ) : (
-                            <List>
-                              {(availableDiscounts && availableDiscounts.length > 0) ? availableDiscounts.map(d => (
-                                <ListItemButton key={d.id} onClick={() => selectDiscount(d)}>
-                                  <ListItemText primary={`${d.code || d.name} ${d.percent ? `- ${d.percent}%` : d.amount ? `- ${new Intl.NumberFormat('vi-VN').format(d.amount)} đ` : ''}`} secondary={d.expiresAt ? `HSD: ${new Date(d.expiresAt).toLocaleDateString()}` : ''} />
-                                </ListItemButton>
-                              )) : (
-                                <ListItemButton disabled>
-                                  <ListItemText primary="Không có mã giảm giá" />
-                                </ListItemButton>
-                              )}
-                            </List>
+          {/* Totals & discounts */}
+          {(() => {
+            const totals = computeTotals();
+            return (
+              <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-2.5">
+                <div className="flex gap-1.5 items-center">
+                  <TextField size="small" label="Mã giảm giá" value={prescription.discountCode ?? ''} onChange={(e) => setPrescription({ ...prescription, discountCode: e.target.value })} sx={{ flex: 1, bgcolor: 'white' }} />
+                  <IconButton size="small" onClick={openDiscountList} title="Chọn mã giảm giá" sx={{ border: '1px solid #e2e8f0', borderRadius: 2, bgcolor: 'white' }}>
+                    <ListIcon fontSize="small" />
+                  </IconButton>
+                  <Popover open={Boolean(discountAnchorEl)} anchorEl={discountAnchorEl} onClose={closeDiscountList} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
+                    <Box sx={{ width: 320, maxHeight: 320, overflow: 'auto' }}>
+                      {discountsLoading ? (
+                        <Box sx={{ p: 2, display: 'flex', justifyContent: 'center' }}><CircularProgress size={20} /></Box>
+                      ) : (
+                        <List>
+                          {(availableDiscounts && availableDiscounts.length > 0) ? availableDiscounts.map(d => (
+                            <ListItemButton key={d.id} onClick={() => selectDiscount(d)}>
+                              <ListItemText primary={`${d.code || d.name} ${d.percent ? `- ${d.percent}%` : d.amount ? `- ${new Intl.NumberFormat('vi-VN').format(d.amount)} đ` : ''}`} secondary={d.expiresAt ? `HSD: ${new Date(d.expiresAt).toLocaleDateString('vi-VN')}` : ''} />
+                            </ListItemButton>
+                          )) : (
+                            <ListItemButton disabled>
+                              <ListItemText primary="Không có mã giảm giá" />
+                            </ListItemButton>
                           )}
-                        </Box>
-                      </Popover>
-
+                        </List>
+                      )}
                     </Box>
-                    <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                      <Typography variant="body2">Tổng tiền: <strong>{totals.total.toLocaleString('vi-VN')} đ</strong></Typography>
-                    </Box>
+                  </Popover>
+                </div>
 
-                    <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                      <Typography variant="body2">Tổng sau giảm: <strong>{totals.finalAmount.toLocaleString('vi-VN')} đ</strong></Typography>
-                    </Box>
-
-                  </Box>
-                );
-              })()}
-
-              <TextareaAutosize
-                minRows={4}
-                placeholder="Ghi chú"
-                value={prescription.note || ''}
-                onChange={(e) => setPrescription({ ...prescription, note: e.target.value })}
-                style={{ width: '100%', padding: 8, border: '1px solid #ccc', borderRadius: 4, resize: 'vertical', marginTop: 8 }}
-
-              />
-
-              <Stack direction="row" spacing={1} justifyContent="flex-end">
-                <Button variant="contained" onClick={handleSave}>Lưu</Button>
-                {/* <Button color="error" variant="outlined" onClick={handleDelete}>Xóa</Button> */}
-              </Stack>
-            </Stack>
-          </Paper>
-        </Grid>
-
-        <Grid item xs={12} md={7}>
-          <Paper sx={{ p: 2 }}>
-            <Box ref={printRef}>
-              <div className="flex items-center mt-3 mb-4">
-                <img src='/tooth.png' alt="logo" className="w-10 h-10 mr-2" />
-                <p className='text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-500 to-purple-500'>Nha Khoa Hoàng Bình</p>
-              </div>
-
-              <div className="flex justify-between mb-2 mt-10">
-                <div className="w-1/2">
-                  <Typography variant="body2" sx={{ fontSize: 16 }}><strong>Bệnh nhân: </strong>{prescription.patient?.fullName || prescription.patient?.username || prescription.patientName || '-'}</Typography>
-                  <Typography variant="body2" sx={{ fontSize: 16, marginTop: 1, marginBottom: 1 }}><strong>Email: </strong>{prescription.patient?.email || prescription.patientEmail || '-'}</Typography>
-                  
-                  <div className='w-full'>
-                    <strong>Tình trạng chuẩn đoán: </strong>
-                    <Typography component="div" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxWidth: '100%', marginTop: 0, textAlign: 'justify' }}>{prescription.content || ''}</Typography>
+                <div className="pt-2 border-t border-slate-200/70 space-y-1 text-xs">
+                  <div className="flex justify-between text-slate-600">
+                    <span>Tổng tiền thuốc:</span>
+                    <span className="font-medium text-slate-900 tabular-nums">{totals.total.toLocaleString('vi-VN')} đ</span>
+                  </div>
+                  <div className="flex justify-between text-sm font-semibold text-slate-900 pt-1">
+                    <span>Thanh toán dự kiến:</span>
+                    <span className="text-blue-600 tabular-nums">{totals.finalAmount.toLocaleString('vi-VN')} đ</span>
                   </div>
                 </div>
-
-                <div className="">
-                  <Typography variant="body2" sx={{ fontSize: 16, marginTop: 1 }}><strong>Bác sĩ: </strong>{prescription.doctor?.name || prescription.doctorName || '-'}</Typography>
-                  <Typography variant="body2" sx={{ fontSize: 16, marginTop: 1, marginBottom: 2 }}>
-                    <strong>Lịch hẹn ngày </strong>
-                    {prescription.appointment?.scheduledTime 
-                      ? new Date(prescription.appointment.scheduledTime).toLocaleString() 
-                      : appointments.find(a => a.id === prescription.appointmentId)?.scheduledTime 
-                        ? new Date(appointments.find(a => a.id === prescription.appointmentId)?.scheduledTime || 0).toLocaleString() 
-                        : new Date().toLocaleString()}
-                  </Typography>
-                </div>
-
-
               </div>
+            );
+          })()}
 
-              <hr />
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Ghi chú đơn thuốc</label>
+            <textarea
+              rows={2}
+              placeholder="Lời dặn bác sĩ, tái khám..."
+              value={prescription.note || ''}
+              onChange={(e) => setPrescription({ ...prescription, note: e.target.value })}
+              className="w-full border border-slate-200 bg-slate-50/70 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition"
+            />
+          </div>
 
-              <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>ĐƠN THUỐC</Typography>
+          <button
+            type="button"
+            onClick={handleSave}
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium shadow-sm transition"
+          >
+            <Save className="w-4 h-4" />
+            Lưu đơn thuốc
+          </button>
+        </div>
 
-              <Typography variant="body2">Ngày kê đơn: {prescription.createdAt ? new Date(prescription.createdAt).toLocaleString() : new Date().toLocaleString()}</Typography>
+        {/* Right: Live Printable Preview */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-6">
+          <Box ref={printRef} className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
+              <div className="flex items-center gap-3">
+                <img src="/tooth.png" alt="logo" className="w-10 h-10 object-contain" />
+                <div>
+                  <p className="text-xl font-bold text-slate-900">Nha Khoa Hoàng Bình</p>
+                  <p className="text-xs text-slate-500">123 Vạn Kiếp, TP. Hồ Chí Minh • SĐT: 0123456789</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-xs font-semibold uppercase tracking-wider text-blue-600">Đơn thuốc</div>
+                <div className="text-xs text-slate-500 tabular-nums mt-0.5">
+                  Ngày kê: {prescription.createdAt ? new Date(prescription.createdAt).toLocaleString('vi-VN') : new Date().toLocaleString('vi-VN')}
+                </div>
+              </div>
+            </div>
 
-              <Divider sx={{ my: 1 }} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50/70 border border-slate-200/70 rounded-xl p-4 text-sm">
+              <div className="space-y-1">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Thông tin bệnh nhân</div>
+                <div className="font-semibold text-slate-900">{prescription.patient?.fullName || prescription.patient?.username || prescription.patientName || '-'}</div>
+                <div className="text-xs text-slate-500">{prescription.patient?.email || prescription.patientEmail || '-'}</div>
+              </div>
+              <div className="space-y-1 sm:text-right">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Bác sĩ phụ trách</div>
+                <div className="font-semibold text-slate-900">{prescription.doctor?.name || prescription.doctorName || '-'}</div>
+                <div className="text-xs text-slate-500 tabular-nums">
+                  Lịch hẹn: {prescription.appointment?.scheduledTime
+                    ? new Date(prescription.appointment.scheduledTime).toLocaleString('vi-VN')
+                    : appointments.find(a => a.id === prescription.appointmentId)?.scheduledTime
+                      ? new Date(appointments.find(a => a.id === prescription.appointmentId)?.scheduledTime || 0).toLocaleString('vi-VN')
+                      : '-'}
+                </div>
+              </div>
+            </div>
 
-              <TableContainer>
-                <Table size="medium">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Thuốc</TableCell>
-                      <TableCell>Đơn giá</TableCell>
-                      <TableCell>Số lượng</TableCell>
-                      <TableCell>Thành tiền</TableCell>
-                      <TableCell>Ghi chú</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {(prescription.drugs || []).map((pd, idx) => {
+            {prescription.content && (
+              <div className="text-sm">
+                <span className="font-semibold text-slate-700">Chẩn đoán: </span>
+                <span className="text-slate-600 whitespace-pre-wrap">{prescription.content}</span>
+              </div>
+            )}
+
+            <div className="border border-slate-200/80 rounded-xl overflow-hidden">
+              <table className="min-w-full text-sm">
+                <thead className="bg-slate-50/90 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200/80">
+                  <tr>
+                    <th className="py-3 px-4 text-left">Thuốc</th>
+                    <th className="py-3 px-3 text-right">Đơn giá</th>
+                    <th className="py-3 px-3 text-center">SL</th>
+                    <th className="py-3 px-4 text-right">Thành tiền</th>
+                    <th className="py-3 px-4 text-left">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(prescription.drugs || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-xs text-slate-400">Chưa có thuốc trong đơn</td>
+                    </tr>
+                  ) : (
+                    (prescription.drugs || []).map((pd, idx) => {
                       const unit = drugs.find(d => d.id === pd.drugId)?.priceUnit || 'đ';
                       const unitPrice = prices[pd.drugId || 0] || 0;
                       const lineTotal = unitPrice * (pd.quantity || 0);
                       return (
-                        <TableRow key={idx} >
-                          <TableCell sx={{ height: 10 }}>{pd.drugName || drugs.find(d => d.id === pd.drugId)?.name || pd.drugId}</TableCell>
-                          <TableCell>{new Intl.NumberFormat('vi-VN').format(unitPrice)} {unit}</TableCell>
-                          <TableCell sx={{ textAlign: 'center' }}>{pd.quantity}</TableCell>
-                          <TableCell>{lineTotal.toLocaleString('vi-VN')} {unit}</TableCell>
-                          <TableCell>{pd.note}</TableCell>
-                        </TableRow>
+                        <tr key={idx}>
+                          <td className="py-3 px-4 font-medium text-slate-900">{pd.drugName || drugs.find(d => d.id === pd.drugId)?.name || pd.drugId}</td>
+                          <td className="py-3 px-3 text-right text-slate-600 tabular-nums whitespace-nowrap">{new Intl.NumberFormat('vi-VN').format(unitPrice)} {unit}</td>
+                          <td className="py-3 px-3 text-center font-medium text-slate-800 tabular-nums">{pd.quantity}</td>
+                          <td className="py-3 px-4 text-right font-medium text-slate-900 tabular-nums whitespace-nowrap">{lineTotal.toLocaleString('vi-VN')} đ</td>
+                          <td className="py-3 px-4 text-slate-500 text-xs">{pd.note || '-'}</td>
+                        </tr>
                       );
-                    })}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
 
-              <Divider sx={{ my: 1 }} />
-              <Typography variant="body2" sx={{ mt: 3 }}>Ghi chú: {prescription.note}</Typography>
+            <div className="flex flex-col sm:flex-row justify-between gap-4 pt-2">
+              <div className="text-sm text-slate-600">
+                <span className="font-semibold text-slate-700">Ghi chú: </span>
+                {prescription.note || '-'}
+              </div>
               {(() => {
                 const totals = computeTotals();
                 return (
-                  <div className='flex flex-col mt-5 w-full items-end gap-3'>
-                    <Typography variant="body2">Tổng: {totals.total.toLocaleString('vi-VN')} đ</Typography>
-                    <Typography variant="body2">Giảm: {totals.discountAmount?.toLocaleString('vi-VN') || 0} đ ({totals.discountPercent}%)</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 'bold' }}>Thanh toán: {totals.finalAmount.toLocaleString('vi-VN')} đ</Typography>
-                    <Divider sx={{ my: 1 }} />
-
+                  <div className="w-full sm:w-64 space-y-1.5 text-sm bg-slate-50/80 border border-slate-200/70 rounded-xl p-3.5">
+                    <div className="flex justify-between text-slate-600">
+                      <span>Tổng:</span>
+                      <span className="tabular-nums font-medium">{totals.total.toLocaleString('vi-VN')} đ</span>
+                    </div>
+                    <div className="flex justify-between text-slate-600">
+                      <span>Giảm ({totals.discountPercent}%):</span>
+                      <span className="tabular-nums font-medium text-emerald-600">-{totals.discountAmount?.toLocaleString('vi-VN') || 0} đ</span>
+                    </div>
+                    <div className="flex justify-between text-base font-bold text-slate-900 pt-1.5 border-t border-slate-200">
+                      <span>Thanh toán:</span>
+                      <span className="tabular-nums text-blue-600">{totals.finalAmount.toLocaleString('vi-VN')} đ</span>
+                    </div>
                   </div>
                 );
               })()}
-            </Box>
-
-            <div className="flex items-center justify-between">
-              <div className="flex flex-col items-center gap-2">
-                <p>Bệnh nhân:</p>
-                <i>(Chữ ký xác nhận)</i>
-                <p className='font-bold mt-20'>{prescription.patient?.fullName || prescription.patient?.username || prescription.patientName || ''}</p>
-              </div>
-              <div className="flex flex-col items-center gap-2">
-                <p>Bác sĩ kê đơn / điều trị:</p>
-                <i>(Chữ ký xác nhận)</i>
-                <p className='font-bold mt-20'>{prescription.doctor?.name || prescription.doctorName || ''}</p>
-              </div>
             </div>
+          </Box>
 
-            <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 2 }}>
-              <Button variant="outlined" onClick={printPrescription}>In</Button>
-              <Button variant="contained" onClick={exportPrescriptionPdf} disabled={exportingPdf}>
-                {exportingPdf ? (
-                  <>
-                    <CircularProgress size={18} color="inherit" sx={{ mr: 1 }} />
-                    Đang xuất...
-                  </>
-                ) : 'Xuất PDF'}
-              </Button>
-            </Stack>
-          </Paper>
-        </Grid>
-      </Grid>
+          <div className="grid grid-cols-2 gap-6 pt-6 border-t border-slate-100 text-center text-sm">
+            <div>
+              <p className="font-medium text-slate-700">Bệnh nhân</p>
+              <p className="text-xs italic text-slate-400 mt-0.5">(Chữ ký xác nhận)</p>
+              <p className="font-semibold text-slate-900 mt-14">{prescription.patient?.fullName || prescription.patient?.username || prescription.patientName || ''}</p>
+            </div>
+            <div>
+              <p className="font-medium text-slate-700">Bác sĩ kê đơn / điều trị</p>
+              <p className="text-xs italic text-slate-400 mt-0.5">(Chữ ký xác nhận)</p>
+              <p className="font-semibold text-slate-900 mt-14">{prescription.doctor?.name || prescription.doctorName || ''}</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

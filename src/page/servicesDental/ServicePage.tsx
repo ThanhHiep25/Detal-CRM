@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Grid, Typography, Box, Button, CircularProgress } from "@mui/material";
+import { Grid, Button, CircularProgress } from "@mui/material";
+import { Stethoscope, Download } from 'lucide-react';
 import ExcelJS from 'exceljs';
 import { toast } from 'react-toastify';
 import { ServiceAPI } from '@/services/service';
@@ -199,27 +200,40 @@ export function ServicePage() {
   }, [reloadKey]);
 
   return (
-    <div className="p-4 bg-white rounded-xl">
-
+    <div className="w-full space-y-5">
       {/* Header Section */}
-      <div className="bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-500 text-white rounded-2xl shadow-lg p-6 flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="uppercase text-xs tracking-[0.2em] opacity-80">Quản lý</p>
-            <Typography variant="h5" fontWeight="bold" className="text-white">Danh sách dịch vụ</Typography>
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+            <Stethoscope className="w-5 h-5" />
           </div>
-          <Box>
-            <Button variant="contained" onClick={handleExportXlsx} disabled={exportingXlsx} startIcon={exportingXlsx ? <CircularProgress size={18} /> : undefined}>
-              {exportingXlsx ? 'Đang xuất...' : 'Xuất Excel'}
-            </Button>
-          </Box>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Danh sách dịch vụ</h1>
+            <p className="text-slate-500 text-sm mt-0.5">Quản lý bảng giá, thời lượng thực hiện và mô tả dịch vụ nha khoa</p>
+          </div>
         </div>
+        <Button
+          variant="outlined"
+          onClick={handleExportXlsx}
+          disabled={exportingXlsx}
+          startIcon={exportingXlsx ? <CircularProgress size={16} /> : <Download className="w-4 h-4" />}
+          sx={{
+            textTransform: 'none',
+            fontWeight: 500,
+            borderRadius: '10px',
+            borderColor: '#e2e8f0',
+            color: '#334155',
+            px: 2.5,
+            py: 1,
+            '&:hover': { borderColor: '#cbd5e1', backgroundColor: '#f8fafc' }
+          }}
+        >
+          {exportingXlsx ? 'Đang xuất...' : 'Xuất Excel'}
+        </Button>
       </div>
 
-
-      <Grid container >
-        {/* Cột phải: Bảng dữ liệu */}
-        <Grid item xs={12} md={12}>
+      <Grid container>
+        <Grid item xs={12}>
           <ServiceDataTable onAddService={() => setModalOpen(true)} reloadKey={reloadKey} categoryFilter={undefined} isAdmin={isAdmin} />
         </Grid>
       </Grid>

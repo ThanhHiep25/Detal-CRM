@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { UserPlus } from 'lucide-react';
 import {
     Box, Grid, Paper, Typography, TextField, FormControlLabel, Checkbox, Button,
     RadioGroup, Radio, FormControl, InputLabel, Select, MenuItem, ToggleButton, ToggleButtonGroup, Stack, Chip
@@ -11,14 +12,25 @@ import type { ApiResponse } from '@/services/user';
 import { BranchAPI } from '@/services/branches';
 import type { Branch } from '@/services/branches';
 import { getOccupations, getNationalities, getCustomerGroups } from '@/services/lookups';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 import { ReferrerSearchSection } from '@/components/customer/ReferrerSearchSection';
 import { AppointmentScheduler } from '@/components/customer/AppointmentScheduler';
 import { AppointmentAPI } from '@/services/appointments';
 import type { CreateAppointmentPayload } from '@/services/appointments';
 
 
-const inputStyles = { '& .MuiFilledInput-root': { border: '1px solid transparent', borderRadius: '8px', backgroundColor: grey[100], '&:hover': { backgroundColor: grey[200] }, '&.Mui-focused': { backgroundColor: 'white', borderColor: 'primary.main' }, '&::before, &::after': { display: 'none' } }, '& .MuiInputLabel-root': { '&.Mui-focused': { color: 'primary.main' } } };
+const inputStyles = {
+  '& .MuiFilledInput-root': {
+    border: '1px solid #e2e8f0',
+    borderRadius: '10px',
+    backgroundColor: '#f8fafc',
+    transition: 'background-color 0.2s, border-color 0.2s, box-shadow 0.2s',
+    '&:hover': { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' },
+    '&.Mui-focused': { backgroundColor: '#ffffff', borderColor: '#3b82f6', boxShadow: '0 0 0 3px rgba(59, 130, 246, 0.12)' },
+    '&::before, &::after': { display: 'none' },
+  },
+  '& .MuiInputLabel-root': { color: '#64748b', '&.Mui-focused': { color: '#2563eb' } },
+};
 
 export function CustomerFormPage() {
     const [showScheduler, setShowScheduler] = useState(false);
@@ -106,13 +118,21 @@ export function CustomerFormPage() {
     }, []);
 
     return (
-        <div className="p-4 bg-white rounded-xl">
-            <ToastContainer />
-            <Typography variant="h5" component="h1" fontWeight="bold" sx={{ mb: 2 }}>
-                Hồ sơ khách hàng
-            </Typography>
+        <div className="w-full space-y-5">
+            {/* Header */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                    <div className="w-11 h-11 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 flex-shrink-0">
+                        <UserPlus className="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Hồ sơ khách hàng</h1>
+                        <p className="text-slate-500 text-sm mt-0.5">Thêm mới và cập nhật thông tin hồ sơ khách hàng</p>
+                    </div>
+                </div>
+            </div>
 
-            <Paper elevation={0} sx={{ p: 2 }}>
+            <Paper elevation={0} sx={{ p: { xs: 2, sm: 3 }, border: '1px solid #e2e8f0', borderRadius: '16px', backgroundColor: '#fff' }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
                     <Typography variant="h6">Thông tin cá nhân</Typography>
                     <Stack direction="row" spacing={2} alignItems="center">
@@ -125,8 +145,22 @@ export function CustomerFormPage() {
                 <Grid container spacing={3}>
                     <Grid item xs={12} md={3}>
                         <Stack spacing={2}>
-                            <Box sx={{ width: '100%', height: 160, bgcolor: grey[200], borderRadius: 2 }} />
-                            <Button variant="text" size="small">Hướng dẫn</Button>
+                            <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 flex flex-col items-center text-center">
+                                <div className="w-16 h-16 rounded-full bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center text-2xl font-bold mb-2.5">
+                                    {(fullName.trim() || 'K').charAt(0).toUpperCase()}
+                                </div>
+                                <p className="text-sm font-semibold text-slate-900 truncate w-full">
+                                    {fullName.trim() || 'Khách hàng mới'}
+                                </p>
+                                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                                    {phone.trim() || 'Chưa có SĐT'}
+                                </p>
+                                {customerSource && (
+                                    <span className="mt-2 inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-teal-50 text-teal-700 border border-teal-100">
+                                        {customerSources.find(s => s.id === customerSource)?.name || customerSource}
+                                    </span>
+                                )}
+                            </div>
                             <TextField fullWidth label="Nguồn khách hàng" value={customerSource} onChange={(e) => setCustomerSource(e.target.value)} select variant="filled" sx={inputStyles} InputLabelProps={{ shrink: true }}>
                                 {customerSources.map((option) => (<MenuItem key={option.id} value={option.id}>{option.name}</MenuItem>))}
                             </TextField>
@@ -446,7 +480,7 @@ export function CustomerFormPage() {
                             } finally {
                                 setSaving(false);
                             }
-                        }}>Lưu</Button>
+                        }}>Lưu hồ sơ</Button>
                     </Box>
                 </Box>
             </Paper>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { UserCheck } from 'lucide-react';
 import { Typography, CircularProgress, Box, Chip, ToggleButtonGroup, ToggleButton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Card, CardContent, Grid, CardActions, Button, TextField, Select, MenuItem, FormControl, InputLabel, TablePagination, Stack } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -261,9 +262,24 @@ export default function DentalAppointmentSchedule() {
     if (error) return (<Box className="p-4"><Typography color="error">{error}</Typography></Box>);
 
     return (
-        <div className="p-4 bg-white rounded-xl">
-            <Box sx={{ display: 'flex', gap: 2, flexDirection: isSmall ? 'column' as const : 'row' as const }}>
-                <Box sx={{ width: isSmall ? '100%' : 320, mb: isSmall ? 2 : 0 }}>
+        <div className="w-full space-y-5">
+            {/* Header Section */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                    <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 flex-shrink-0">
+                        <UserCheck className="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Lịch hẹn theo bác sĩ</h1>
+                        <p className="text-slate-500 text-sm mt-0.5">Xem lịch khám chi tiết theo từng bác sĩ và ngày làm việc</p>
+                    </div>
+                </div>
+            </div>
+
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <Box sx={{ display: 'flex', gap: 3, flexDirection: isSmall ? 'column' as const : 'row' as const }}>
+                <Box sx={{ width: isSmall ? '100%' : 320, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
                     <LocalizationProvider dateAdapter={AdapterDateFns}>
                         <StaticDatePicker
                             displayStaticWrapperAs="desktop"
@@ -280,22 +296,53 @@ export default function DentalAppointmentSchedule() {
                                 setDate(formatDateLocal(dateObj));
                             }}
                             slots={{ day: Day }}
+                            sx={{
+                                '.MuiPickersLayout-toolbar, .MuiDialogActions-root': { display: 'none' },
+                            }}
                         />
                     </LocalizationProvider>
+                    </div>
+                    <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50/70 grid grid-cols-3 gap-2 text-center">
+                        <div>
+                            <p className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Tổng ca</p>
+                            <p className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">{displayItems.length}</p>
+                        </div>
+                        <div>
+                            <p className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Hoàn thành</p>
+                            <p className="text-xl font-bold text-emerald-600 tabular-nums mt-0.5">
+                                {displayItems.filter(i => String(i.status || '').toUpperCase() === 'COMPLETED').length}
+                            </p>
+                        </div>
+                        <div>
+                            <p className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Chờ / Khác</p>
+                            <p className="text-xl font-bold text-blue-600 tabular-nums mt-0.5">
+                                {displayItems.filter(i => String(i.status || '').toUpperCase() !== 'COMPLETED').length}
+                            </p>
+                        </div>
+                    </div>
                 </Box>
 
-                <Box sx={{ flex: 1 }}>
-                    <Box className="flex items-center justify-between mb-2">
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                            <Typography variant="h6">Lịch của bác sĩ: {dentist?.name ?? '-'}</Typography>
-                        </Box>
-                        {!isSmall ? <Typography variant="body2" color="text.secondary">Ngày: {date}</Typography> : null}
-                    </Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                        <div>
+                            <p className="text-xs uppercase tracking-wider text-slate-400 font-medium">Bác sĩ phụ trách</p>
+                            <h2 className="text-lg font-semibold text-slate-900">{dentist?.name ?? '-'}</h2>
+                        </div>
+                        <span className="inline-flex px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 tabular-nums">
+                            Ngày: {date}
+                        </span>
+                    </div>
 
                     {/* Search / filters toolbar */}
-                    <Box sx={{ display: 'flex', gap: 2, mb: 2, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <TextField size="small" placeholder="Tìm kiếm (khách, dịch vụ, tiêu đề)" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} sx={{ minWidth: 240 }} />
-                        <FormControl size="small" sx={{ minWidth: 160 }}>
+                    <Box sx={{ display: 'flex', gap: 1.5, mb: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <TextField
+                            size="small"
+                            placeholder="Tìm kiếm (khách, dịch vụ, tiêu đề)"
+                            value={search}
+                            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+                            sx={{ minWidth: 240, flex: 1, '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}
+                        />
+                        <FormControl size="small" sx={{ minWidth: 160, '& .MuiOutlinedInput-root': { borderRadius: '10px', backgroundColor: '#f8fafc' } }}>
                             <InputLabel>Trạng thái</InputLabel>
                             <Select value={statusFilter} label="Trạng thái" onChange={(e) => { setStatusFilter(e.target.value as string); setPage(0); }}>
                                 <MenuItem value="">Tất cả</MenuItem>
@@ -313,50 +360,49 @@ export default function DentalAppointmentSchedule() {
                             exclusive
                             onChange={(_, val) => { if (val) setViewMode(val); }}
                             aria-label="view mode"
+                            sx={{ '& .MuiToggleButton-root': { textTransform: 'none', borderRadius: '10px', px: 1.5 } }}
                         >
                             <ToggleButton value="table" aria-label="table view">
-                                <Table2 className='w-4 h-4 mr-2' />Bảng</ToggleButton>
+                                <Table2 className='w-4 h-4 mr-1.5' />Bảng</ToggleButton>
                             <ToggleButton value="card" aria-label="card view">
-                                <TableOfContents className='w-4 h-4 mr-2' />Thẻ</ToggleButton>
+                                <TableOfContents className='w-4 h-4 mr-1.5' />Thẻ</ToggleButton>
                         </ToggleButtonGroup>
-
-
                     </Box>
-                    <div className="flex flex-row mb-2">
-                        <div className="flex items-center">
-                            <span className='h-4 w-4 bg-blue-500 rounded-full mr-2'></span>
-                            <p>Lịch hẹn hiện tại</p>
+                    <div className="flex flex-wrap items-center gap-4 mb-4 text-xs text-slate-600">
+                        <div className="flex items-center gap-1.5">
+                            <span className='h-2.5 w-2.5 bg-blue-500 rounded-full'></span>
+                            <span>Lịch hẹn hiện tại</span>
                         </div>
-                        <div className="flex items-center ml-4">
-                            <span className='h-4 w-4 bg-green-500 rounded-full mr-2'></span>
-                            <p>Lịch hẹn từng ngày</p>
+                        <div className="flex items-center gap-1.5">
+                            <span className='h-2.5 w-2.5 bg-emerald-500 rounded-full'></span>
+                            <span>Lịch hẹn từng ngày</span>
                         </div>
-                        <div className="flex items-center ml-4">
-                            <span className='h-4 w-4 bg-purple-500 rounded-full mr-2'></span>
-                            <p>Lịch tư vấn</p>
+                        <div className="flex items-center gap-1.5">
+                            <span className='h-2.5 w-2.5 bg-purple-500 rounded-full'></span>
+                            <span>Lịch tư vấn</span>
                         </div>
                     </div>
 
                     {dayLoading ? (
-                        <div className="w-full h-[70vh] flex flex-col items-center justify-center">
+                        <div className="w-full py-20 flex flex-col items-center justify-center">
                             <CircularProgress />
                         </div>
                     ) : displayItems.length === 0 ? (
-                        <div className="w-full h-[70vh] flex flex-col items-center justify-center">
-                            <img src="/planet.png" alt="planet" className="w-[200px] h-1/3" />
-                            <Typography variant="h6" color="text.secondary">Không có lịch hẹn cho ngày đã chọn.</Typography>
+                        <div className="w-full py-16 flex flex-col items-center justify-center text-center border border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
+                            <img src="/planet.png" alt="planet" className="w-24 h-24 opacity-80 mb-3" />
+                            <p className="text-sm font-medium text-slate-500">Không có lịch hẹn cho ngày đã chọn.</p>
                         </div>
                     ) : (
                         viewMode === 'table' ? (
-                            <TableContainer component={Paper} variant="outlined">
+                            <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: '14px', borderColor: '#e2e8f0', overflow: 'hidden' }}>
                                 <Table size="small">
                                     <TableHead>
-                                        <TableRow>
-                                            <TableCell>Thời gian</TableCell>
-                                            <TableCell>Khách</TableCell>
-                                            <TableCell>Dịch vụ</TableCell>
-                                            <TableCell>Status</TableCell>
-                                            <TableCell align="right">Hành động</TableCell>
+                                        <TableRow sx={{ backgroundColor: '#f8fafc' }}>
+                                            <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', py: 1.5 }}>Thời gian</TableCell>
+                                            <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', py: 1.5 }}>Khách</TableCell>
+                                            <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', py: 1.5 }}>Dịch vụ</TableCell>
+                                            <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', py: 1.5 }}>Trạng thái</TableCell>
+                                            <TableCell align="right" sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', py: 1.5 }}>Hành động</TableCell>
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
@@ -376,16 +422,32 @@ export default function DentalAppointmentSchedule() {
                                                 setModalOpen(true);
                                             };
 
+                                            const statusPillClass = isConsult
+                                                ? 'bg-purple-50 text-purple-700 border-purple-100'
+                                                : statusLabel === 'COMPLETED'
+                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                                    : statusLabel === 'CANCELLED'
+                                                        ? 'bg-rose-50 text-rose-700 border-rose-100'
+                                                        : 'bg-blue-50 text-blue-700 border-blue-100';
+
                                             return (
                                                 <TableRow key={a.id} hover onClick={handleOpenDetail} style={{ cursor: 'pointer' }}>
-                                                    <TableCell>{a.scheduledTime ? new Date(a.scheduledTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</TableCell>
-                                                    <TableCell>{a.customerName ?? a.customerUsername ?? a.customerEmail ?? '-'}</TableCell>
-                                                    <TableCell>{a.serviceName ?? '-'}</TableCell>
-                                                    <TableCell>{statusLabel}</TableCell>
-                                                    <TableCell align="right">
-                                                        <Button size="small" onClick={(e) => { e.stopPropagation(); handleOpenDetail(); }}>Xem</Button>
+                                                    <TableCell sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: '#0f172a', py: 1.5 }}>
+                                                        {a.scheduledTime ? new Date(a.scheduledTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                                                    </TableCell>
+                                                    <TableCell sx={{ fontWeight: 500, color: '#1e293b', py: 1.5 }}>
+                                                        {a.customerName ?? a.customerUsername ?? a.customerEmail ?? '-'}
+                                                    </TableCell>
+                                                    <TableCell sx={{ color: '#475569', py: 1.5 }}>{a.serviceName ?? '-'}</TableCell>
+                                                    <TableCell sx={{ py: 1.5 }}>
+                                                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border ${statusPillClass}`}>
+                                                            {statusLabel}
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell align="right" sx={{ py: 1.5 }}>
+                                                        <Button size="small" onClick={(e) => { e.stopPropagation(); handleOpenDetail(); }} sx={{ textTransform: 'none', color: '#475569', borderRadius: '8px' }}>Xem</Button>
                                                         {!isConsult && (
-                                                            <Button size="small" variant="contained" color="primary" sx={{ ml: 1 }} onClick={(e) => {
+                                                            <Button size="small" variant="contained" disableElevation sx={{ ml: 1, textTransform: 'none', borderRadius: '8px', backgroundColor: '#0f172a', '&:hover': { backgroundColor: '#1e293b' } }} onClick={(e) => {
                                                                 e.stopPropagation();
                                                                 try { window.dispatchEvent(new CustomEvent('app:navigate', { detail: { page: 'prescription', appointmentId: a.id } })); } catch (err) { console.warn('app:navigate dispatch failed', err); }
                                                             }}>Điều trị</Button>
@@ -404,7 +466,7 @@ export default function DentalAppointmentSchedule() {
                                         onPageChange={(_, newPage) => setPage(newPage)}
                                         rowsPerPage={rowsPerPage}
                                         onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
-                                        rowsPerPageOptions={[5, 10, 20, 50]}
+                                        rowsPerPageOptions={[5, 10, 25, 50]}
                                     />
                                 </Box>
                             </TableContainer>
@@ -469,7 +531,7 @@ export default function DentalAppointmentSchedule() {
                                         onPageChange={(_, newPage) => setPage(newPage)}
                                         rowsPerPage={rowsPerPage}
                                         onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
-                                        rowsPerPageOptions={[5, 10, 20, 50]}
+                                        rowsPerPageOptions={[5, 10, 25, 50]}
                                     />
                                 </Stack>
                             </Grid>
@@ -477,6 +539,7 @@ export default function DentalAppointmentSchedule() {
                     )}
                 </Box>
             </Box>
+            </div>
 
             {selectedConsultation ? (
                 <ConsultationDetailModal open={modalOpen} onClose={() => { setModalOpen(false); setSelectedConsultation(null); }} consultation={selectedConsultation} />

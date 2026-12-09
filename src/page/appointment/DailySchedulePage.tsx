@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo, MouseEvent } from 'react';
-import { Typography, CircularProgress, useTheme, useMediaQuery, IconButton, Box, Popover, Button, Accordion, AccordionSummary, AccordionDetails, List, ListItem, ListItemText, ListItemButton, Divider, Dialog, DialogContent } from '@mui/material';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Plus, LayoutGrid, List as ListIcon } from 'lucide-react';
+import { Typography, CircularProgress, useTheme, useMediaQuery, Box, Popover, Button, Accordion, AccordionSummary, AccordionDetails, List, ListItem, ListItemText, ListItemButton, Divider, Dialog, DialogContent } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { DateCalendar } from '@mui/x-date-pickers/DateCalendar';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import { AppointmentCard } from '@/components/appointment/AppointmentCard';
 import { AppointmentDetailModal } from '@/components/appointment/AppointmentDetailModal';
@@ -27,6 +27,7 @@ const PIXELS_PER_MINUTE = HOUR_HEIGHT / 60; // Số pixel cho mỗi phút
 // the parent `DailySchedulePage` doesn't re-render every tick.
 function NowIndicator({ selectedDate }: { selectedDate: string }) {
   const [offsetPx, setOffsetPx] = useState<number | null>(null);
+  const [timeLabel, setTimeLabel] = useState<string>('');
 
   useEffect(() => {
     function update() {
@@ -39,6 +40,7 @@ function NowIndicator({ selectedDate }: { selectedDate: string }) {
         setOffsetPx(null);
         return;
       }
+      setTimeLabel(`${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`);
       const minutes = t.getHours() * 60 + t.getMinutes();
       const offsetMinutes = minutes - (DAY_START_HOUR * 60);
       if (offsetMinutes < 0 || offsetMinutes > (DAY_END_HOUR - DAY_START_HOUR) * 60) {
@@ -56,7 +58,13 @@ function NowIndicator({ selectedDate }: { selectedDate: string }) {
 
   if (offsetPx == null) return null;
   return (
-    <div style={{ top: `${offsetPx}px`, pointerEvents: 'none' }} className="absolute left-0 right-0 h-0.5 bg-red-500 z-40 shadow" />
+    <div style={{ top: `${offsetPx}px`, pointerEvents: 'none' }} className="absolute left-0 right-0 z-40 flex items-center">
+      <span className="w-2.5 h-2.5 -ml-1.5 rounded-full bg-rose-500 ring-2 ring-white shadow-sm flex-shrink-0" />
+      <span className="ml-1 px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-semibold tabular-nums leading-none shadow-sm">
+        {timeLabel}
+      </span>
+      <div className="flex-1 h-0.5 bg-rose-500/90 shadow-sm" />
+    </div>
   );
 }
 
@@ -94,6 +102,9 @@ export function DailySchedulePage() {
   const [selectedConsultation, setSelectedConsultation] = useState<ConsultationItem | null>(null);
   const [pickerAnchor, setPickerAnchor] = useState<HTMLElement | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [doctorFilter, setDoctorFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'APPOINTMENT' | 'CONSULTATION' | 'COMPLETED'>('ALL');
+  const [viewMode, setViewMode] = useState<'timeline' | 'agenda'>('timeline');
 
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -435,6 +446,49 @@ export function DailySchedulePage() {
   // Now indicator is handled by the NowIndicator child component to avoid
   // frequent parent re-renders.
 
+  const allEvents = useMemo(() => [...appointments, ...consultations], [appointments, consultations]);
+
+  const visibleDoctors = useMemo(() => {
+    if (doctorFilter === 'ALL') return doctors;
+    return doctors.filter(d => String(d.id) === doctorFilter);
+  }, [doctors, doctorFilter]);
+
+  const filteredEvents = useMemo(() => {
+    return allEvents.filter(apt => {
+      if (doctorFilter !== 'ALL' && String(apt.doctorId) !== doctorFilter) return false;
+      const isConsult = Number(apt.id) >= 10000000;
+      const st = String(apt.status || '').toLowerCase();
+      if (statusFilter === 'APPOINTMENT' && isConsult) return false;
+      if (statusFilter === 'CONSULTATION' && !isConsult) return false;
+      if (statusFilter === 'COMPLETED' && !st.includes('complete')) return false;
+      return true;
+    });
+  }, [allEvents, doctorFilter, statusFilter]);
+
+  const filteredByDoctor = useMemo(() => {
+    return filteredEvents.reduce((acc, apt) => {
+      const docId = apt.doctorId;
+      if (!acc[docId]) acc[docId] = [];
+      acc[docId].push(apt);
+      return acc;
+    }, {} as Record<number, DataAppointment[]>);
+  }, [filteredEvents]);
+
+  const summaryStats = useMemo(() => {
+    const total = allEvents.length;
+    const completed = allEvents.filter(a => String(a.status || '').toLowerCase().includes('complete')).length;
+    const pending = total - completed;
+    return { total, completed, pending };
+  }, [allEvents]);
+
+  const handleQuickBookSlot = () => {
+    try {
+      window.dispatchEvent(new CustomEvent('app:navigate', { detail: { page: 'themLH' } }));
+    } catch {
+      // ignore
+    }
+  };
+
   // --- CÁC HÀM XỬ LÝ SỰ KIỆN ---
   const handleAppointmentClick = (appointment: DataAppointment) => {
     // Check if it's a consultation (id >= 10000000)
@@ -478,57 +532,184 @@ export function DailySchedulePage() {
     );
   }
 
-  return (
-    <main className="relative p-4 bg-white rounded-xl  flex flex-col items-center justify-center  w-full overflow-x-auto">
-      {/* Collapsible legend */}
-      {/** legendCollapsed controls whether the full legend is visible or a compact toggle button is shown */}
-      <Legend />
+  const shiftDate = (deltaDays: number) => {
+    const d = new Date(selectedDate + 'T00:00:00');
+    d.setDate(d.getDate() + deltaDays);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    setSelectedDate(`${yyyy}-${mm}-${dd}`);
+  };
 
-      <div className="flex-1 flex flex-col   rounded ">
-        {/* Header */}
-        <div className="flex items-center justify-start p-2 border-b border-gray-200">
-          <div className="flex items-center gap-2">
-            <Typography variant="h5" fontWeight="bold">Lịch hẹn theo ngày</Typography>
-            {isMobile ? (
-              <Box sx={{ width: 260 }}>
-                <LocalizationProvider dateAdapter={AdapterDateFns}>
-                  <DateCalendar
-                    value={new Date(selectedDate)}
-                    onChange={(newVal) => handleDateChange(newVal)}
-                    // keep reduced size on mobile by using smaller sx
-                    sx={{ width: '100%' }}
-                  />
-                </LocalizationProvider>
-              </Box>
-            ) : (
-              <>
-                <Button size="small" variant="outlined" startIcon={<CalendarTodayIcon />} onClick={openPicker}>
-                  {selectedDate}
-                </Button>
-                <Popover
-                  open={pickerOpen}
-                  anchorEl={pickerAnchor}
-                  onClose={closePicker}
-                  anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-                  transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-                >
-                  <Box sx={{ width: 300, p: 1 }}>
-                    <LocalizationProvider dateAdapter={AdapterDateFns}>
-                      <DateCalendar
-                        value={new Date(selectedDate)}
-                        onChange={(newVal) => {
-                          handleDateChange(newVal);
-                          closePicker();
-                        }}
-                        sx={{ width: '100%' }}
-                      />
-                    </LocalizationProvider>
-                  </Box>
-                </Popover>
-              </>
-            )}
+  const setToday = () => {
+    const t = new Date();
+    const yyyy = t.getFullYear();
+    const mm = String(t.getMonth() + 1).padStart(2, '0');
+    const dd = String(t.getDate()).padStart(2, '0');
+    setSelectedDate(`${yyyy}-${mm}-${dd}`);
+  };
+
+  return (
+    <main className="w-full space-y-4">
+      {/* Modern Header */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+            <CalendarDays className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900">Lịch hẹn theo ngày</h1>
+            <p className="text-slate-500 text-xs sm:text-sm">Theo dõi khung giờ khám trực quan theo từng bác sĩ</p>
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50/70 p-0.5">
+            <button
+              type="button"
+              onClick={() => shiftDate(-1)}
+              className="p-1.5 rounded-lg text-slate-600 hover:bg-white hover:shadow-sm transition-all"
+              title="Ngày trước"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={setToday}
+              className="px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-white hover:shadow-sm rounded-lg transition-all"
+            >
+              Hôm nay
+            </button>
+            <button
+              type="button"
+              onClick={() => shiftDate(1)}
+              className="p-1.5 rounded-lg text-slate-600 hover:bg-white hover:shadow-sm transition-all"
+              title="Ngày sau"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+          {!isMobile && (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<CalendarTodayIcon />}
+              onClick={openPicker}
+              sx={{ textTransform: 'none', borderRadius: '10px', borderColor: '#e2e8f0', color: '#334155', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}
+            >
+              {selectedDate}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Summary + Filters + View Mode */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-5 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        {/* Mini summary pills */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 tabular-nums">
+            Tổng ca: <strong>{summaryStats.total}</strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100 tabular-nums">
+            Hoàn thành: <strong>{summaryStats.completed}</strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100 tabular-nums">
+            Đang chờ: <strong>{summaryStats.pending}</strong>
+          </span>
+        </div>
+
+        {/* Filters & View Toggle */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={doctorFilter}
+            onChange={(e) => setDoctorFilter(e.target.value)}
+            className="border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-slate-700 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+          >
+            <option value="ALL">Tất cả bác sĩ</option>
+            {doctors.map(d => (
+              <option key={d.id} value={String(d.id)}>{d.name}</option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'APPOINTMENT' | 'CONSULTATION' | 'COMPLETED')}
+            className="border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-slate-700 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+          >
+            <option value="ALL">Tất cả loại lịch</option>
+            <option value="APPOINTMENT">Lịch hẹn điều trị</option>
+            <option value="CONSULTATION">Lịch tư vấn</option>
+            <option value="COMPLETED">Đã hoàn thành</option>
+          </select>
+
+          {!isMobile && (
+            <div className="inline-flex rounded-xl bg-slate-100 p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('timeline')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${viewMode === 'timeline' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                Lưới giờ
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('agenda')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${viewMode === 'agenda' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                <ListIcon className="w-3.5 h-3.5" />
+                Danh sách
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Inline compact legend */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-5 py-2.5 shadow-sm flex flex-wrap items-center gap-4 text-xs text-slate-600">
+        <span className="font-semibold uppercase tracking-wider text-slate-400">Chú thích:</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-0.5 bg-rose-500 inline-block" /> Hiện tại</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-blue-500/30 border border-blue-400/50 inline-block" /> Lịch hẹn</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-purple-500/30 border border-purple-400/50 inline-block" /> Lịch tư vấn</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-green-500/30 border border-green-400/50 inline-block" /> Hoàn thành</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-red-500/30 border border-red-400/50 inline-block" /> Hủy</span>
+      </div>
+
+      <div className="w-full bg-white border border-slate-200/80 rounded-2xl shadow-sm p-3 sm:p-4 overflow-x-auto">
+        <div className="flex-1 flex flex-col">
+        {isMobile ? (
+          <div className="mb-3 flex justify-center">
+            <Box sx={{ width: 260 }}>
+              <LocalizationProvider dateAdapter={AdapterDateFns}>
+                <DateCalendar
+                  value={new Date(selectedDate)}
+                  onChange={(newVal) => handleDateChange(newVal)}
+                  sx={{ width: '100%' }}
+                />
+              </LocalizationProvider>
+            </Box>
+          </div>
+        ) : (
+          <Popover
+            open={pickerOpen}
+            anchorEl={pickerAnchor}
+            onClose={closePicker}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+          >
+            <Box sx={{ width: 300, p: 1 }}>
+              <LocalizationProvider dateAdapter={AdapterDateFns}>
+                <DateCalendar
+                  value={new Date(selectedDate)}
+                  onChange={(newVal) => {
+                    handleDateChange(newVal);
+                    closePicker();
+                  }}
+                  sx={{ width: '100%' }}
+                />
+              </LocalizationProvider>
+            </Box>
+          </Popover>
+        )}
 
         {/* Content: desktop timeline or mobile stacked list */}
         {isMobile ? (
@@ -597,14 +778,58 @@ export function DailySchedulePage() {
               </Accordion>
             ))}
           </div>
+        ) : viewMode === 'agenda' ? (
+          <div className="space-y-2.5">
+            {filteredEvents.length === 0 ? (
+              <div className="text-center py-12 text-slate-400 text-sm">Không có lịch hẹn nào phù hợp trong ngày {selectedDate}</div>
+            ) : (
+              filteredEvents
+                .slice()
+                .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime))
+                .map((apt) => {
+                  const doc = doctors.find(d => d.id === apt.doctorId);
+                  const isConsult = Number(apt.id) >= 10000000;
+                  const isCompleted = String(apt.status || '').toLowerCase().includes('complete');
+                  return (
+                    <div
+                      key={apt.id}
+                      onClick={() => handleAppointmentClick(apt)}
+                      className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-slate-200/80 hover:border-blue-200 hover:bg-slate-50/70 transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-semibold tabular-nums flex-shrink-0">
+                          <Clock className="w-3.5 h-3.5 text-slate-500" />
+                          {apt.startTime} - {apt.endTime}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-slate-900 truncate">{apt.customerName || 'Khách hàng'}</p>
+                          <p className="text-xs text-slate-500 truncate">{apt.service} • {doc?.name || 'Bác sĩ'}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          isConsult
+                            ? 'bg-purple-50 text-purple-700 border border-purple-100'
+                            : isCompleted
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                              : 'bg-blue-50 text-blue-700 border border-blue-100'
+                        }`}>
+                          {isConsult ? 'Tư vấn' : isCompleted ? 'Hoàn thành' : 'Lịch hẹn'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+            )}
+          </div>
         ) : (
-          <div className="flex flex-1 h-full relative overflow-x-auto w-[calc(75vw-2px)]">
+          <div className="flex flex-1 h-full relative overflow-x-auto w-full min-w-0 border border-slate-200/80 rounded-xl">
             {/* Timeline column */}
-            <div className="w-24 border-r bg-white z-30 sticky left-0">
-              <div className="h-[80px] text-center pt-1 border-b border-gray-100" />
+            <div className="w-20 border-r border-slate-200 bg-slate-50/70 z-30 sticky left-0 flex-shrink-0">
+              <div className="h-[80px] text-center pt-1 border-b border-slate-200" />
               {timeSlots.map((time, idx) => (
-                <div key={time} className={`h-[80px] text-center pt-1 border-b border-gray-100 ${idx % 2 === 0 ? '' : 'bg-gray-50'}`}>
-                  <Typography variant="caption" color="text.secondary">{time}</Typography>
+                <div key={time} className={`h-[80px] text-center pt-1.5 border-b border-slate-100 ${idx % 2 === 0 ? '' : 'bg-slate-50/50'}`}>
+                  <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{time}</Typography>
                 </div>
               ))}
             </div>
@@ -614,19 +839,28 @@ export function DailySchedulePage() {
               {/* inner container uses full available width; doctor columns are flexible so they grow/shrink with the browser */}
               <div className="flex relative w-full min-w-0">
                 <NowIndicator selectedDate={selectedDate} />
-                {doctors.map(doctor => (
-                  <div key={doctor.id} className="flex-1 min-w-[240px] border-r relative bg-white">
-                    <div className="h-[80px] p-2 flex items-center justify-center text-center border-b border-gray-200 sticky top-0 bg-[#fafafa] z-20">
-                      <Typography variant="subtitle2" className="font-bold text-[0.95rem]">{doctor.name}</Typography>
+                {visibleDoctors.map(doctor => (
+                  <div key={doctor.id} className="flex-1 min-w-[240px] border-r last:border-r-0 border-slate-200 relative bg-white">
+                    <div className="h-[80px] p-2 flex flex-col items-center justify-center text-center border-b border-slate-200 sticky top-0 bg-slate-50/95 backdrop-blur-sm z-20">
+                      <Typography variant="subtitle2" className="font-semibold text-slate-800 text-[0.95rem]">{doctor.name}</Typography>
+                      <span className="text-[11px] text-slate-500 mt-0.5 tabular-nums">{(filteredByDoctor[doctor.id] || []).length} ca</span>
                     </div>
 
-                    {/* Hour grid */}
+                    {/* Hour grid with hover-to-book */}
                     {timeSlots.map(time => (
-                      <div key={`${doctor.id}-${time}`} className="h-[80px] border-b border-dashed border-gray-200 px-1" />
+                      <div
+                        key={`${doctor.id}-${time}`}
+                        onClick={handleQuickBookSlot}
+                        className="group h-[80px] border-b border-dashed border-slate-200 px-2 flex items-center justify-center cursor-pointer hover:bg-blue-50/40 transition-colors"
+                      >
+                        <span className="opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-blue-600 text-[11px] font-medium shadow-sm">
+                          <Plus className="w-3 h-3" /> Đặt lịch • {time}
+                        </span>
+                      </div>
                     ))}
 
                     {/* Appointments and Consultations */}
-                    {(appointmentsByDoctor[doctor.id] || []).map(apt => {
+                    {(filteredByDoctor[doctor.id] || []).map(apt => {
                       // Add header offset (HOUR_HEIGHT) so 07:00 aligns with the first hour row under the header
                       const top = HOUR_HEIGHT + (timeToMinutes(apt.startTime) - dayStartMinutes) * PIXELS_PER_MINUTE;
                       const height = (timeToMinutes(apt.endTime) - timeToMinutes(apt.startTime)) * PIXELS_PER_MINUTE;
@@ -661,6 +895,7 @@ export function DailySchedulePage() {
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Modal */}
@@ -678,49 +913,5 @@ export function DailySchedulePage() {
         />
       )}
     </main>
-  );
-}
-
-// Small collapsible Legend component placed near the top-right of the schedule.
-function Legend() {
-  const [collapsed, setCollapsed] = useState(false);
-
-  return (
-    <>
-      {!collapsed ? (
-        <div className="absolute top-10 right-12 rounded bg-white p-2 shadow z-50 border border-gray-200 flex flex-col gap-2 w-44">
-          <div className="flex items-center justify-between">
-            <p className="font-medium">Chỉ dẫn tham khảo</p>
-            <button aria-label="Thu nhỏ" title="Thu nhỏ" onClick={() => setCollapsed(true)} className="text-sm text-gray-500 hover:text-gray-700">−</button>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-1 bg-red-500" />
-            <span className="text-sm">Thời gian hiện tại</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 bg-blue-500/30" />
-            <span className="text-sm">Lịch hẹn</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 bg-purple-500/30" />
-            <span className="text-sm">Lịch tư vấn</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 bg-green-500/30" />
-            <span className="text-sm">Hoàn thành</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 bg-red-500/30" />
-            <span className="text-sm">Hủy</span>
-          </div>
-        </div>
-      ) : (
-        <div className="absolute top-6 right-5 z-50">
-          <IconButton aria-label="Mở chỉ dẫn" title="Mở chỉ dẫn" onClick={() => setCollapsed(false)} size="small" sx={{ bgcolor: 'white', border: '1px solid', borderColor: 'divider' }}>
-            <InfoOutlinedIcon fontSize="small" />
-          </IconButton>
-        </div>
-      )}
-    </>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CreditCard } from 'lucide-react';
 import {
   Box,
   Button,
@@ -19,7 +20,6 @@ import {
   Tabs,
   Tab,
   InputAdornment,
-  Avatar,
 } from '@mui/material';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
@@ -30,7 +30,7 @@ import PrescriptionAPI, { Prescription } from '../../services/prescription';
 import PaymentAPI from '../../services/payment';
 // dentist enrichment removed — backend now returns dentist info inside appointment
 import type { CreateVNPayPayload, CreateVNPayResponse, CreateCashPayload, Transaction } from '../../services/payment';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 import { SearchIcon, TrashIcon } from 'lucide-react';
 const PaymentList: React.FC = () => {
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
@@ -57,10 +57,10 @@ const PaymentList: React.FC = () => {
   const [prescriptionsList, setPrescriptionsList] = useState<Prescription[]>([]);
   // Pagination state for tables
   const [appointmentsPage, setAppointmentsPage] = useState<number>(0);
-  const [appointmentsRowsPerPage, setAppointmentsRowsPerPage] = useState<number>(5);
+  const [appointmentsRowsPerPage, setAppointmentsRowsPerPage] = useState<number>(10);
 
   const [prescriptionsPage, setPrescriptionsPage] = useState<number>(0);
-  const [prescriptionsRowsPerPage, setPrescriptionsRowsPerPage] = useState<number>(5);
+  const [prescriptionsRowsPerPage, setPrescriptionsRowsPerPage] = useState<number>(10);
 
   const [transactionsPage, setTransactionsPage] = useState<number>(0);
   const [transactionsRowsPerPage, setTransactionsRowsPerPage] = useState<number>(10);
@@ -69,6 +69,8 @@ const PaymentList: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [dateFrom, setDateFrom] = useState<Date | null>(null);
   const [dateTo, setDateTo] = useState<Date | null>(null);
+  const [filterMethod, setFilterMethod] = useState<string>('');
+  const [filterTxStatus, setFilterTxStatus] = useState<string>('');
 
   useEffect(() => {
     void loadData();
@@ -150,7 +152,11 @@ const PaymentList: React.FC = () => {
     const toDateParsed = dateTo ? parseDate(dateTo) : null;
     const fromOk = fromDateParsed ? (trxDate ? trxDate >= fromDateParsed : false) : true;
     const toOk = toDateParsed ? (trxDate ? trxDate <= toDateParsed : false) : true;
-      return matched && fromOk && toOk;
+    const method = (t.paymentMethod ?? (t.bankCode ? 'VNPAY' : 'CASH')).toUpperCase();
+    const matchMethod = filterMethod ? method === filterMethod : true;
+    const txStatus = String(t.status || '').toUpperCase();
+    const matchStatus = filterTxStatus ? txStatus === filterTxStatus : true;
+      return matched && fromOk && toOk && matchMethod && matchStatus;
     })
     .sort((a, b) => {
       const aStr = String(a.transactionTime ?? a.paymentDate ?? (a as unknown as Record<string, unknown>)['createdAt'] ?? '');
@@ -283,7 +289,7 @@ const PaymentList: React.FC = () => {
     const appointmentId = Number(selectedAppointment.id);
     const amountNum = Number(payAmount);
     if (!amountNum || Number.isNaN(amountNum) || amountNum <= 0) {
-      alert('Số tiền không hợp lệ (không thể tạo thanh toán).');
+      toast.error('Số tiền không hợp lệ (không thể tạo thanh toán).');
       return;
     }
     setPayLoading(true);
@@ -296,7 +302,7 @@ const PaymentList: React.FC = () => {
         // Redirect to VNPay flow; finalization happens after external callback
         window.location.href = res.paymentUrl;
       } else if (res.success === false) {
-        alert('Lỗi tạo thanh toán: ' + (res.message || ''));
+        toast.error('Lỗi tạo thanh toán: ' + (res.message || ''));
       } else if (res.success) {
         // Payment creation succeeded immediately (no redirect). Mark appointment completed.
         try {
@@ -307,15 +313,15 @@ const PaymentList: React.FC = () => {
         } catch (err) {
           console.warn('Error setting appointment status', err);
         }
-        alert('Thanh toán thành công.');
+        toast.success('Thanh toán thành công.');
         setPaymentOpen(false);
         await loadData();
       } else {
-        alert('Không nhận được paymentUrl từ server.');
+        toast.error('Không nhận được paymentUrl từ server.');
       }
     } catch (err) {
       console.error(err);
-      alert('Có lỗi khi tạo thanh toán VNPay.');
+      toast.error('Có lỗi khi tạo thanh toán VNPay.');
     } finally {
       setPayLoading(false);
     }
@@ -326,7 +332,7 @@ const PaymentList: React.FC = () => {
     const appointmentId = Number(selectedAppointment.id);
     const amountNum = Number(payAmount);
     if (!amountNum || Number.isNaN(amountNum) || amountNum <= 0) {
-      alert('Số tiền không hợp lệ (không thể tạo thanh toán).');
+      toast.error('Số tiền không hợp lệ (không thể tạo thanh toán).');
       return;
     }
     setPayLoading(true);
@@ -336,7 +342,7 @@ const PaymentList: React.FC = () => {
       if (selectedPrescription && selectedPrescription.id) payload.prescriptionId = selectedPrescription.id;
       const res: CreateVNPayResponse = await PaymentAPI.createCash(payload);
       if (res.success === false) {
-        alert('Lỗi khi ghi nhận thanh toán: ' + (res.message || ''));
+        toast.error('Lỗi khi ghi nhận thanh toán: ' + (res.message || ''));
       } else {
         // Mark appointment as completed after successful cash payment
         try {
@@ -354,7 +360,7 @@ const PaymentList: React.FC = () => {
       }
     } catch (err) {
       console.error(err);
-      alert('Có lỗi khi ghi nhận thanh toán.');
+      toast.error('Có lỗi khi ghi nhận thanh toán.');
     } finally {
       setPayLoading(false);
     }
@@ -457,9 +463,13 @@ const PaymentList: React.FC = () => {
       setTransactionDetailOpen(true);
     } catch (err) {
       console.error(err);
-      alert('Không thể tải chi tiết giao dịch');
+      toast.error('Không thể tải chi tiết giao dịch');
     }
   }
+
+  const escapeHtml = (s: unknown) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   // Helper to build payment invoice HTML
   const buildPaymentInvoiceHtml = () => {
@@ -473,7 +483,7 @@ const PaymentList: React.FC = () => {
       const unit = Number(d.drugPrice ?? 0);
       const qty = d.quantity ?? 1;
       const line = Number(d.lineTotal ?? unit * qty);
-      return `<tr><td style="padding:8px;border-bottom:1px solid #eee">${d.drugName || d.drugId}${d.priceUnit ? ` (${d.priceUnit})` : ''}${d.note ? ` — ${d.note}` : ''}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:center">${qty}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${unit.toLocaleString('vi-VN')} đ</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${line.toLocaleString('vi-VN')} đ</td></tr>`;
+      return `<tr><td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(d.drugName || d.drugId)}${d.priceUnit ? ` (${escapeHtml(d.priceUnit)})` : ''}${d.note ? ` — ${escapeHtml(d.note)}` : ''}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:center">${qty}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${unit.toLocaleString('vi-VN')} đ</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${line.toLocaleString('vi-VN')} đ</td></tr>`;
     }).join('') || '';
 
     return `
@@ -499,10 +509,10 @@ const PaymentList: React.FC = () => {
         <div style="margin-bottom:16px">
           <div style="font-weight:600;margin-bottom:8px;text-decoration:underline">THÔNG TIN LỊCH HẸN</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px">
-            <div><span style="color:#666">Khách hàng:</span> <span style="font-weight:500">${selectedAppointment.customerName || selectedAppointment.customerUsername || '-'}</span></div>
-            <div><span style="color:#666">Ngày hẹn:</span> <span style="font-weight:500">${selectedAppointment.scheduledTime ? new Date(selectedAppointment.scheduledTime).toLocaleString('vi-VN') : '-'}</span></div>
-            <div><span style="color:#666">Nha sĩ:</span> <span style="font-weight:500">${selectedAppointment.dentistName || '-'}</span></div>
-            <div><span style="color:#666">Chi nhánh:</span> <span style="font-weight:500">${selectedAppointment.branchName || selectedAppointment.branchAddress || '-'}</span></div>
+            <div><span style="color:#666">Khách hàng:</span> <span style="font-weight:500">${escapeHtml(selectedAppointment.customerName || selectedAppointment.customerUsername || '-')}</span></div>
+            <div><span style="color:#666">Ngày hẹn:</span> <span style="font-weight:500">${selectedAppointment.scheduledTime ? escapeHtml(new Date(selectedAppointment.scheduledTime).toLocaleString('vi-VN')) : '-'}</span></div>
+            <div><span style="color:#666">Nha sĩ:</span> <span style="font-weight:500">${escapeHtml(selectedAppointment.dentistName || '-')}</span></div>
+            <div><span style="color:#666">Chi nhánh:</span> <span style="font-weight:500">${escapeHtml(selectedAppointment.branchName || selectedAppointment.branchAddress || '-')}</span></div>
           </div>
         </div>
 
@@ -518,7 +528,7 @@ const PaymentList: React.FC = () => {
             </thead>
             <tbody>
               <tr>
-                <td style="padding:8px;border:1px solid #ddd">${selectedAppointment.serviceName || '-'}</td>
+                <td style="padding:8px;border:1px solid #ddd">${escapeHtml(selectedAppointment.serviceName || '-')}</td>
                 <td style="text-align:center;padding:8px;border:1px solid #ddd">${selectedAppointment.serviceDurationMinutes || selectedAppointment.serviceDuration || selectedAppointment.estimatedMinutes || '-'} phút</td>
                 <td style="text-align:right;padding:8px;border:1px solid #ddd;font-weight:500">${(svcPrice).toLocaleString('vi-VN')} đ</td>
               </tr>
@@ -532,8 +542,8 @@ const PaymentList: React.FC = () => {
         <div style="margin-bottom:16px">
           <div style="font-weight:600;margin-bottom:8px;text-decoration:underline">ĐƠN THUỐC</div>
           <div style="margin-bottom:8px;font-size:13px">
-            <div><span style="color:#666">Bệnh nhân:</span> <span style="font-weight:500">${selectedPrescription.patient?.fullName || selectedPrescription.patient?.username || selectedPrescription.patientName || '-'}</span></div>
-            <div><span style="color:#666">Bác sĩ kê đơn:</span> <span style="font-weight:500">${selectedPrescription.doctor?.name || selectedPrescription.doctorName || '-'}</span></div>
+            <div><span style="color:#666">Bệnh nhân:</span> <span style="font-weight:500">${escapeHtml(selectedPrescription.patient?.fullName || selectedPrescription.patient?.username || selectedPrescription.patientName || '-')}</span></div>
+            <div><span style="color:#666">Bác sĩ kê đơn:</span> <span style="font-weight:500">${escapeHtml(selectedPrescription.doctor?.name || selectedPrescription.doctorName || '-')}</span></div>
           </div>
           <table style="width:100%;border-collapse:collapse;margin-top:8px">
             <thead>
@@ -771,22 +781,56 @@ const PaymentList: React.FC = () => {
   };
 
   return (
-    <Box className="p-4 bg-white rounded-xl">
-      <ToastContainer />
-      <Tabs value={tab} onChange={handleTabChange} className="mb-4">
+    <Box className="w-full space-y-5">
+      {/* Header Section */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 flex-shrink-0">
+            <CreditCard className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Quản lý thanh toán</h1>
+            <p className="text-slate-500 text-sm mt-0.5">Theo dõi danh sách cần thanh toán và lịch sử giao dịch</p>
+          </div>
+        </div>
+      </div>
+
+      {/* KPI Summary */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Lịch hẹn chờ thanh toán</div>
+          <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{appointments.length}</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-blue-600">Đơn thuốc độc lập</div>
+          <div className="text-2xl font-bold text-blue-700 mt-1 tabular-nums">{prescriptionsList.filter(p => !p.appointmentId && !p.appointment?.id).length}</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Tổng giao dịch</div>
+          <div className="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">{transactions.length}</div>
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm p-4 sm:p-5 space-y-4">
+      <Tabs value={tab} onChange={handleTabChange} sx={{ borderBottom: '1px solid #e2e8f0', '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: '0.9rem' } }}>
         <Tab label="Danh sách cần thanh toán" />
         <Tab label="Lịch sử giao dịch" />
       </Tabs>
 
-      <Box className="mb-4 flex flex-wrap gap-4 items-start">
-        <div className="flex flex-start flex-col">
-          <div className="text-sm text-gray-600 mb-1">Tìm kiếm</div>
-          <TextField size="small"
-            value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+      <div className="flex flex-wrap gap-3.5 items-end bg-slate-50/80 border border-slate-200/70 rounded-xl p-3.5">
+        <div className="flex-1 min-w-[220px]">
+          <div className="text-xs font-medium text-slate-500 mb-1">Tìm kiếm</div>
+          <TextField
+            fullWidth
+            size="small"
+            placeholder="Tên khách, mã lịch hẹn, mã giao dịch..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            sx={{ bgcolor: 'white', borderRadius: 2 }}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon />
+                  <SearchIcon className="w-4 h-4 text-slate-400" />
                 </InputAdornment>
               ),
             }}
@@ -794,243 +838,355 @@ const PaymentList: React.FC = () => {
         </div>
 
         <LocalizationProvider dateAdapter={AdapterDateFns}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-            <div>
-              <div className="text-sm text-gray-600 mb-1">Từ ngày</div>
+          <div className="flex flex-wrap gap-3 items-end">
+            <div className="w-44">
+              <div className="text-xs font-medium text-slate-500 mb-1">Từ ngày</div>
               <DatePicker
                 value={dateFrom}
                 onChange={(newValue) => setDateFrom(newValue as unknown as Date | null)}
-                slotProps={{ textField: { size: 'small' } }}
+                slotProps={{ textField: { size: 'small', fullWidth: true, sx: { bgcolor: 'white' } } }}
               />
             </div>
-            <div>
-              <div className="text-sm text-gray-600 mb-1">Đến ngày</div>
+            <div className="w-44">
+              <div className="text-xs font-medium text-slate-500 mb-1">Đến ngày</div>
               <DatePicker
                 value={dateTo}
                 onChange={(newValue) => setDateTo(newValue as unknown as Date | null)}
-                slotProps={{ textField: { size: 'small' } }}
+                slotProps={{ textField: { size: 'small', fullWidth: true, sx: { bgcolor: 'white' } } }}
               />
             </div>
           </div>
         </LocalizationProvider>
-        <div className="flex items-center justify-center gap-2 mt-7">
-          <Button size="small" variant="outlined" onClick={() => { setSearchTerm(''); setDateFrom(null); setDateTo(null); }}>
-            <TrashIcon className="mr-2" />
-            Xóa bộ lọc</Button>
-        </div>
-      </Box>
+
+        {(searchTerm || dateFrom || dateTo || filterMethod || filterTxStatus) && (
+          <button
+            type="button"
+            onClick={() => { setSearchTerm(''); setDateFrom(null); setDateTo(null); setFilterMethod(''); setFilterTxStatus(''); }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition h-[40px]"
+          >
+            <TrashIcon className="w-3.5 h-3.5" />
+            Xóa bộ lọc
+          </button>
+        )}
+      </div>
 
       {tab === 0 ? (
-        <Card className="shadow">
-          <CardContent>
-            <Tabs value={paymentsInnerTab} onChange={(_, v) => setPaymentsInnerTab(v)} className="mb-4">
-              <Tab label="Lịch hẹn (CONFIRMED)" />
-              <Tab label="Đơn thuốc độc lập" />
-            </Tabs>
+        <div className="space-y-4">
+          <Tabs value={paymentsInnerTab} onChange={(_, v) => setPaymentsInnerTab(v)} sx={{ minHeight: 38, '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, minHeight: 38, py: 1 } }}>
+            <Tab label={`Lịch hẹn (CONFIRMED) (${apptCount})`} />
+            <Tab label={`Đơn thuốc độc lập (${presCount})`} />
+          </Tabs>
 
-            {paymentsInnerTab === 0 ? (
-              <>
-                <div className="flex items-center justify-between mb-4">
-                  <Typography variant="h6">Danh sách lịch hẹn (CONFIRMED)</Typography>
-                  <div>
-                    <Button size="small" variant="outlined" onClick={loadData} disabled={loading}>{loading ? 'Đang tải...' : 'Làm mới'}</Button>
-                  </div>
-                </div>
+          {paymentsInnerTab === 0 ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-800">Danh sách lịch hẹn chờ thanh toán</h3>
+                <button
+                  type="button"
+                  onClick={loadData}
+                  disabled={loading}
+                  className="px-3 py-1.5 text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition"
+                >
+                  {loading ? 'Đang tải...' : 'Làm mới'}
+                </button>
+              </div>
 
-                <div className="overflow-x-auto">
-                  <Table size="small">
-                    <TableHead>
+              <div className="overflow-x-auto border border-slate-200/80 rounded-xl">
+                <Table size="small">
+                  <TableHead sx={{ bgcolor: '#f8fafc' }}>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Mã</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Khách hàng</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Dịch vụ</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Nha sĩ</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Ngày hẹn</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Trạng thái</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Hành động</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {apptCount === 0 ? (
                       <TableRow>
-                        <TableCell>ID</TableCell>
-                        <TableCell>Khách</TableCell>
-                        <TableCell>Dịch vụ</TableCell>
-                        <TableCell>Nha sĩ</TableCell>
-                        <TableCell>Ngày</TableCell>
-                        <TableCell>Trạng thái</TableCell>
-                        <TableCell align="right">Hành động</TableCell>
+                        <TableCell colSpan={7} className="text-center py-8 text-slate-400">Không có lịch hẹn cần thanh toán.</TableCell>
                       </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {apptCount === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={7} className="text-center py-6">Không có lịch hẹn cần thanh toán.</TableCell>
-                        </TableRow>
-                      ) : (
-                        displayedAppointments.map((a) => (
-                          <TableRow key={String(a.id)} hover>
-                            <TableCell>{a.id}</TableCell>
-                            <TableCell >
-                              <div className="flex items-center gap-2">
-                                <Avatar
-                                  sx={{ width: 32, height: 32 }}
-                                  src={a.customerName || a.customerUsername || '-'}
-                                  alt={a.customerName || a.customerUsername || '-'} />
-                                {a.customerName || a.customerUsername || '-'}
+                    ) : (
+                      displayedAppointments.map((a) => {
+                        const cname = a.customerName || a.customerUsername || '-';
+                        return (
+                          <TableRow key={String(a.id)} hover sx={{ '&:hover': { bgcolor: '#f8fafc' } }}>
+                            <TableCell sx={{ color: '#64748b', fontWeight: 500 }}>#{a.id}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-2.5">
+                                <span className="w-8 h-8 rounded-full bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center text-xs font-semibold flex-shrink-0">
+                                  {cname.charAt(0).toUpperCase()}
+                                </span>
+                                <span className="font-medium text-slate-900">{cname}</span>
                               </div>
                             </TableCell>
-                            <TableCell>{a.serviceName || '-'}</TableCell>
-                            <TableCell>{a.dentistName || '-'}</TableCell>
-                            <TableCell>{a.scheduledTime ? new Date(a.scheduledTime).toLocaleString() : '-'}</TableCell>
-                            <TableCell>{a.status}</TableCell>
+                            <TableCell sx={{ color: '#334155', fontWeight: 500 }}>{a.serviceName || '-'}</TableCell>
+                            <TableCell sx={{ color: '#475569' }}>{a.dentistName || '-'}</TableCell>
+                            <TableCell sx={{ color: '#64748b', fontSize: '0.8rem' }}>{a.scheduledTime ? new Date(a.scheduledTime).toLocaleString('vi-VN') : '-'}</TableCell>
+                            <TableCell>
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                                Đã xác nhận
+                              </span>
+                            </TableCell>
                             <TableCell align="right">
-                              <div className="flex items-center justify-end gap-2">
+                              <div className="flex items-center justify-end gap-1.5">
                                 {prescriptionsMap[Number(a.id)] ? (
-                                  <Button size="small" variant="text" onClick={() => openPrescription(a)}>Đơn thuốc</Button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openPrescription(a)}
+                                    className="px-2.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                                  >
+                                    Đơn thuốc
+                                  </button>
                                 ) : null}
-                                <Button size="small" variant="contained" onClick={() => openPayment(a)}>Thanh toán</Button>
+                                <button
+                                  type="button"
+                                  onClick={() => openPayment(a)}
+                                  className="px-3 py-1.5 text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-lg shadow-sm transition"
+                                >
+                                  Thanh toán
+                                </button>
                               </div>
                             </TableCell>
                           </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-                <TablePagination
-                  component="div"
-                  count={apptCount}
-                  page={appointmentsPage}
-                  onPageChange={handleAppointmentsChangePage}
-                  rowsPerPage={appointmentsRowsPerPage}
-                  onRowsPerPageChange={handleAppointmentsChangeRowsPerPage}
-                  rowsPerPageOptions={[5, 10, 25]}
-                />
-
-              </>
-            ) : (
-              <>
-                <div className="mb-4">
-                  <Card variant="outlined">
-                    <CardContent>
-                      <div className="flex items-center justify-between mb-2">
-                        <Typography variant="subtitle1">Đơn thuốc độc lập (không gắn lịch hẹn)</Typography>
-                        <Button size="small" variant="outlined" onClick={loadData} disabled={loading}>{loading ? 'Đang tải...' : 'Làm mới'}</Button>
-                      </div>
-                      <div className="overflow-x-auto">
-                        <Table size="small">
-                          <TableHead>
-                            <TableRow>
-                              <TableCell>ID</TableCell>
-                              <TableCell>Bệnh nhân</TableCell>
-                              <TableCell align="right">Tổng</TableCell>
-                              <TableCell align="right">Hành động</TableCell>
-                            </TableRow>
-                          </TableHead>
-                          <TableBody>
-                            {presCount === 0 ? (
-                              <TableRow>
-                                <TableCell colSpan={4} className="text-center py-4">Không có đơn thuốc độc lập.</TableCell>
-                              </TableRow>
-                            ) : (
-                              displayedPrescriptions.map((p) => (
-                                <TableRow key={p.id} hover>
-                                  <TableCell>{p.id}</TableCell>
-                                  <TableCell>{(p.patient?.fullName || p.patient?.username || p.patientName) ?? '-'}</TableCell>
-                                  <TableCell align="right">{(p.finalAmount ?? p.totalAmount ?? 0).toLocaleString('vi-VN')} đ</TableCell>
-                                  <TableCell align="right">
-                                    <div className="flex items-center justify-end gap-2">
-                                      <Button size="small" variant="text" onClick={() => { setSelectedPrescription(p); setPresDialogOpen(true); }}>Xem</Button>
-                                      <Button size="small" variant="contained" onClick={() => openPrescriptionOnlyPaymentById(p.id)}>Thanh toán</Button>
-                                    </div>
-                                  </TableCell>
-                                </TableRow>
-                              ))
-                            )}
-                          </TableBody>
-                        </Table>
-                      </div>
-                      <TablePagination
-                        component="div"
-                        count={presCount}
-                        page={prescriptionsPage}
-                        onPageChange={handlePrescriptionsChangePage}
-                        rowsPerPage={prescriptionsRowsPerPage}
-                        onRowsPerPageChange={handlePrescriptionsChangeRowsPerPage}
-                        rowsPerPageOptions={[5, 10, 25]}
-                      />
-                    </CardContent>
-                  </Card>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              <TablePagination
+                component="div"
+                count={apptCount}
+                page={appointmentsPage}
+                onPageChange={handleAppointmentsChangePage}
+                rowsPerPage={appointmentsRowsPerPage}
+                onRowsPerPageChange={handleAppointmentsChangeRowsPerPage}
+                rowsPerPageOptions={[5, 10, 25, 50]}
+              />
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-800">Đơn thuốc độc lập (không gắn lịch hẹn)</h3>
+                <button
+                  type="button"
+                  onClick={loadData}
+                  disabled={loading}
+                  className="px-3 py-1.5 text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition"
+                >
+                  {loading ? 'Đang tải...' : 'Làm mới'}
+                </button>
+              </div>
+              <div className="overflow-x-auto border border-slate-200/80 rounded-xl">
+                <Table size="small">
+                  <TableHead sx={{ bgcolor: '#f8fafc' }}>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Mã</TableCell>
+                      <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Bệnh nhân</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Tổng tiền</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Hành động</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {presCount === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-center py-8 text-slate-400">Không có đơn thuốc độc lập.</TableCell>
+                      </TableRow>
+                    ) : (
+                      displayedPrescriptions.map((p) => (
+                        <TableRow key={p.id} hover sx={{ '&:hover': { bgcolor: '#f8fafc' } }}>
+                          <TableCell sx={{ color: '#64748b', fontWeight: 500 }}>#{p.id}</TableCell>
+                          <TableCell sx={{ fontWeight: 500, color: '#0f172a' }}>{(p.patient?.fullName || p.patient?.username || p.patientName) ?? '-'}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, color: '#0f172a' }}>{(p.finalAmount ?? p.totalAmount ?? 0).toLocaleString('vi-VN')} đ</TableCell>
+                          <TableCell align="right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => { setSelectedPrescription(p); setPresDialogOpen(true); }}
+                                className="px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition"
+                              >
+                                Xem
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openPrescriptionOnlyPaymentById(p.id)}
+                                className="px-3 py-1.5 text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-lg shadow-sm transition"
+                              >
+                                Thanh toán
+                              </button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              <TablePagination
+                component="div"
+                count={presCount}
+                page={prescriptionsPage}
+                onPageChange={handlePrescriptionsChangePage}
+                rowsPerPage={prescriptionsRowsPerPage}
+                onRowsPerPageChange={handlePrescriptionsChangeRowsPerPage}
+                rowsPerPageOptions={[5, 10, 25, 50]}
+              />
+            </div>
+          )}
+        </div>
       ) : (
-        <Card className="shadow">
-          <CardContent>
-            <div className="flex items-center justify-between mb-4">
-              <Typography variant="h6">Lịch sử giao dịch</Typography>
-              <div className="flex items-center gap-2">
-                <Button size="small" variant="outlined" onClick={() => {
-                  // Today
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-slate-800">Lịch sử giao dịch ({txCount})</h3>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select
+                value={filterMethod}
+                onChange={(e) => { setFilterMethod(e.target.value); setTransactionsPage(0); }}
+                className="border border-slate-200 bg-slate-50/80 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                <option value="">Tất cả phương thức</option>
+                <option value="VNPAY">VNPAY</option>
+                <option value="CASH">Tiền mặt</option>
+              </select>
+              <select
+                value={filterTxStatus}
+                onChange={(e) => { setFilterTxStatus(e.target.value); setTransactionsPage(0); }}
+                className="border border-slate-200 bg-slate-50/80 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                <option value="">Tất cả trạng thái</option>
+                <option value="SUCCESS">Thành công</option>
+                <option value="PENDING">Đang xử lý</option>
+                <option value="FAILED">Thất bại</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => {
                   const now = new Date();
-                  const start = new Date(now); start.setHours(0,0,0,0);
-                  const end = new Date(now); end.setHours(23,59,59,999);
+                  const start = new Date(now); start.setHours(0, 0, 0, 0);
+                  const end = new Date(now); end.setHours(23, 59, 59, 999);
                   setDateFrom(start); setDateTo(end);
-                }}>Hôm nay</Button>
-                <Button size="small" variant="outlined" onClick={() => {
-                  // This week (Monday - Sunday)
+                }}
+                className="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200/70 text-slate-700 rounded-xl transition"
+              >
+                Hôm nay
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   const now = new Date();
                   const day = now.getDay();
-                  const diffToMonday = (day + 6) % 7; // 0->Mon
-                  const monday = new Date(now); monday.setDate(now.getDate() - diffToMonday); monday.setHours(0,0,0,0);
-                  const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6); sunday.setHours(23,59,59,999);
+                  const diffToMonday = (day + 6) % 7;
+                  const monday = new Date(now); monday.setDate(now.getDate() - diffToMonday); monday.setHours(0, 0, 0, 0);
+                  const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6); sunday.setHours(23, 59, 59, 999);
                   setDateFrom(monday); setDateTo(sunday);
-                }}>Tuần này</Button>
-                <Button size="small" variant="outlined" onClick={() => {
-                  // This month
+                }}
+                className="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200/70 text-slate-700 rounded-xl transition"
+              >
+                Tuần này
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   const now = new Date();
-                  const first = new Date(now.getFullYear(), now.getMonth(), 1); first.setHours(0,0,0,0);
-                  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0); last.setHours(23,59,59,999);
+                  const first = new Date(now.getFullYear(), now.getMonth(), 1); first.setHours(0, 0, 0, 0);
+                  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0); last.setHours(23, 59, 59, 999);
                   setDateFrom(first); setDateTo(last);
-                }}>Tháng này</Button>
-                <Button size="small" variant="outlined" onClick={() => { setDateFrom(null); setDateTo(null); setSearchTerm(''); }}>Tất cả</Button>
-                <Button size="small" variant="outlined" onClick={loadData} disabled={loading}>{loading ? 'Đang tải...' : 'Làm mới'}</Button>
-              </div>
+                }}
+                className="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200/70 text-slate-700 rounded-xl transition"
+              >
+                Tháng này
+              </button>
+              <button
+                type="button"
+                onClick={() => { setDateFrom(null); setDateTo(null); setSearchTerm(''); }}
+                className="px-3 py-1.5 text-xs font-medium bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 rounded-xl transition"
+              >
+                Tất cả
+              </button>
+              <button
+                type="button"
+                onClick={loadData}
+                disabled={loading}
+                className="px-3 py-1.5 text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition"
+              >
+                {loading ? 'Đang tải...' : 'Làm mới'}
+              </button>
             </div>
-            <div className="overflow-x-auto">
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>ID</TableCell>
-                    <TableCell>Mã giao dịch</TableCell>
-                    <TableCell>Mã Lịch hẹn</TableCell>
-                    <TableCell>Mã Đơn thuốc</TableCell>
-                    <TableCell align="right">Số tiền</TableCell>
-                    <TableCell>Trạng thái</TableCell>
-                    <TableCell>Phương thức</TableCell>
-                    <TableCell>Thời gian</TableCell>
-                    <TableCell align="right">Hành động</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {displayedTransactions.map((tx) => (
-                    <TableRow key={tx.id ?? tx.paymentId ?? tx.transactionId} hover>
-                      <TableCell>{tx.id ?? tx.paymentId ?? '-'}</TableCell>
-                      <TableCell>{tx.transactionId || tx.transactionNo || '-'}</TableCell>
-                      <TableCell>{tx.appointment ? `#${tx.appointment.id}` : (tx.appointmentId ?? '-')}</TableCell>
-                      <TableCell>{tx.prescription ? `#${tx.prescription.id}` : (tx.prescriptionId ?? '-')}</TableCell>
-                      <TableCell align="right">{(tx.amount ?? 0).toLocaleString('vi-VN')} đ</TableCell>
-                      <TableCell>{tx.status ?? '-'}</TableCell>
-                      <TableCell>{tx.paymentMethod ?? (tx.bankCode ? 'VNPAY' : 'CASH')}</TableCell>
-                      <TableCell>{tx.transactionTime ? new Date(tx.transactionTime).toLocaleString() : (tx.paymentDate ? new Date(tx.paymentDate).toLocaleString() : '-')}</TableCell>
-                      <TableCell align="right"><Button size="small" onClick={() => openTransactionDetail(tx)}>Xem</Button></TableCell>
+          </div>
+
+          <div className="overflow-x-auto border border-slate-200/80 rounded-xl">
+            <Table size="small">
+              <TableHead sx={{ bgcolor: '#f8fafc' }}>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>ID</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Mã giao dịch</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Lịch hẹn</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Đơn thuốc</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Số tiền</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Trạng thái</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Phương thức</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Thời gian</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 600, color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', py: 1.5 }}>Hành động</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {displayedTransactions.map((tx) => {
+                  const st = String(tx.status || '').toUpperCase();
+                  const isSuccess = st === 'SUCCESS' || st === 'COMPLETED' || st === 'PAID';
+                  const method = tx.paymentMethod ?? (tx.bankCode ? 'VNPAY' : 'CASH');
+                  return (
+                    <TableRow key={tx.id ?? tx.paymentId ?? tx.transactionId} hover sx={{ '&:hover': { bgcolor: '#f8fafc' } }}>
+                      <TableCell sx={{ color: '#64748b', fontWeight: 500 }}>#{tx.id ?? tx.paymentId ?? '-'}</TableCell>
+                      <TableCell>
+                        <span className="font-mono text-xs font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
+                          {tx.transactionId || tx.transactionNo || '-'}
+                        </span>
+                      </TableCell>
+                      <TableCell sx={{ color: '#475569' }}>{tx.appointment ? `#${tx.appointment.id}` : (tx.appointmentId ? `#${tx.appointmentId}` : '-')}</TableCell>
+                      <TableCell sx={{ color: '#475569' }}>{tx.prescription ? `#${tx.prescription.id}` : (tx.prescriptionId ? `#${tx.prescriptionId}` : '-')}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600, color: '#0f172a' }}>{(tx.amount ?? 0).toLocaleString('vi-VN')} đ</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${isSuccess ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-amber-50 text-amber-700 border-amber-100'}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${isSuccess ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                          {tx.status ?? '-'}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${method === 'VNPAY' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-700'}`}>
+                          {method === 'CASH' ? 'Tiền mặt' : method}
+                        </span>
+                      </TableCell>
+                      <TableCell sx={{ color: '#64748b', fontSize: '0.8rem' }}>{tx.transactionTime ? new Date(tx.transactionTime).toLocaleString('vi-VN') : (tx.paymentDate ? new Date(tx.paymentDate).toLocaleString('vi-VN') : '-')}</TableCell>
+                      <TableCell align="right">
+                        <button
+                          type="button"
+                          onClick={() => openTransactionDetail(tx)}
+                          className="px-2.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                        >
+                          Chi tiết
+                        </button>
+                      </TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            <TablePagination
-              component="div"
-              count={txCount}
-              page={transactionsPage}
-              onPageChange={handleTransactionsChangePage}
-              rowsPerPage={transactionsRowsPerPage}
-              onRowsPerPageChange={handleTransactionsChangeRowsPerPage}
-              rowsPerPageOptions={[10, 25, 50]}
-            />
-          </CardContent>
-        </Card>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+          <TablePagination
+            component="div"
+            count={txCount}
+            page={transactionsPage}
+            onPageChange={handleTransactionsChangePage}
+            rowsPerPage={transactionsRowsPerPage}
+            onRowsPerPageChange={handleTransactionsChangeRowsPerPage}
+            rowsPerPageOptions={[5, 10, 25, 50]}
+          />
+        </div>
       )}
 
       {/* Prescription dialog */}
@@ -1498,6 +1654,7 @@ const PaymentList: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+      </div>
     </Box>
   );
 };

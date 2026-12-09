@@ -5,7 +5,7 @@ import {
 } from "@mui/material";
 import SearchIcon from '@mui/icons-material/Search';
 import { grey, blue } from '@mui/material/colors';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 import { UserAPI, type UserListItem, type ApiResponse } from '../../services/user';
 import { ConsultationAPI, type ConsultationPayload } from '../../services/consultation';
 import { DentistAPI, type Dentist } from '../../services/dentist';
@@ -15,32 +15,31 @@ import { AppointmentAPI } from '../../services/appointments.ts';
 import type { CreateAppointmentPayload } from '../../services/appointments.ts';
 import { AvailableTimeSlots } from './AvailableTimeSlots';
 
-// Định nghĩa style chi tiết hơn cho input
+// Định nghĩa style hiện đại cho input
 const inputStyles = {
-  // Style cho phần root của input
   '& .MuiFilledInput-root': {
-    border: '1px solid transparent', // Thêm viền trong suốt để không bị giật layout khi focus
-    borderRadius: '8px', // Tăng bo góc
-    backgroundColor: grey[100], // Màu nền nhạt hơn
-    transition: 'background-color 0.3s, border-color 0.3s',
+    border: '1px solid #e2e8f0',
+    borderRadius: '10px',
+    backgroundColor: '#f8fafc',
+    transition: 'background-color 0.2s, border-color 0.2s, box-shadow 0.2s',
     '&:hover': {
-      backgroundColor: grey[200],
+      backgroundColor: '#f1f5f9',
+      borderColor: '#cbd5e1',
     },
-    // Style khi input được focus
     '&.Mui-focused': {
-      backgroundColor: 'white',
-      borderColor: blue[600], // Viền xanh khi focus
+      backgroundColor: '#ffffff',
+      borderColor: '#3b82f6',
+      boxShadow: '0 0 0 3px rgba(59, 130, 246, 0.12)',
     },
-    // Bỏ gạch chân mặc định của variant="filled"
     '&::before, &::after': {
       display: 'none',
     },
   },
-  // Style cho phần text label
   '& .MuiInputLabel-root': {
-    color: grey[600],
+    color: '#64748b',
+    fontSize: '0.875rem',
     '&.Mui-focused': {
-      color: blue[600], // Label màu xanh khi focus
+      color: '#2563eb',
     },
   },
 };
@@ -71,8 +70,8 @@ export function AppointmentForm(props?: { dentistId?: number | ''; setDentistId?
   // search users (debounced)
   useEffect(() => {
     const t = setTimeout(async () => {
-      const q = searchQuery.trim();
-      if (!q || q.length < 3) {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q || q.length < 1) {
         setMatchedUsers([]);
         return;
       }
@@ -81,9 +80,9 @@ export function AppointmentForm(props?: { dentistId?: number | ''; setDentistId?
         const users = res && Array.isArray(res.data) ? res.data : [];
         const filtered = users.filter(u => {
           const role = (u.role || '').toString().toLowerCase();
-          const matchesRole = role === 'customer' || role === 'cust' || role === 'khachhang';
-          const phone = (u as unknown as { phone?: string }).phone || u.profile?.phone || '';
-          const matchesQuery = (u.email || '').includes(q) || phone.includes(q) || (u.username || '').includes(q) || (u.fullName || '').includes(q);
+          const matchesRole = role.includes('customer') || role === 'cust' || role === 'khachhang';
+          const phone = ((u as unknown as { phone?: string }).phone || u.profile?.phone || '').toLowerCase();
+          const matchesQuery = (u.email || '').toLowerCase().includes(q) || phone.includes(q) || (u.username || '').toLowerCase().includes(q) || (u.fullName || '').toLowerCase().includes(q);
           return matchesRole && matchesQuery;
         });
         setMatchedUsers(filtered);
@@ -98,8 +97,8 @@ export function AppointmentForm(props?: { dentistId?: number | ''; setDentistId?
   // search users for treatment tab (debounced)
   useEffect(() => {
     const t = setTimeout(async () => {
-      const q = searchTreat.trim();
-      if (!q || q.length < 3) {
+      const q = searchTreat.trim().toLowerCase();
+      if (!q || q.length < 1) {
         setMatchedUsersTreat([]);
         return;
       }
@@ -108,9 +107,9 @@ export function AppointmentForm(props?: { dentistId?: number | ''; setDentistId?
         const users = res && Array.isArray(res.data) ? res.data : [];
         const filtered = users.filter(u => {
           const role = (u.role || '').toString().toLowerCase();
-          const matchesRole = role === 'customer' || role === 'cust' || role === 'khachhang';
-          const phone = (u as unknown as { phone?: string }).phone || u.profile?.phone || '';
-          const matchesQuery = (u.email || '').includes(q) || phone.includes(q) || (u.username || '').includes(q) || (u.fullName || '').includes(q);
+          const matchesRole = role.includes('customer') || role === 'cust' || role === 'khachhang';
+          const phone = ((u as unknown as { phone?: string }).phone || u.profile?.phone || '').toLowerCase();
+          const matchesQuery = (u.email || '').toLowerCase().includes(q) || phone.includes(q) || (u.username || '').toLowerCase().includes(q) || (u.fullName || '').toLowerCase().includes(q);
           return matchesRole && matchesQuery;
         });
         setMatchedUsersTreat(filtered);
@@ -362,8 +361,7 @@ export function AppointmentForm(props?: { dentistId?: number | ''; setDentistId?
 
   return (
     // Thay elevation={1} bằng elevation={0} và thêm viền
-    <Card elevation={0} sx={{ border: `1px solid ${grey[200]}` }}>
-      <ToastContainer />
+    <Card elevation={0} sx={{ border: '1px solid #e2e8f0', borderRadius: '16px' }}>
       <CardContent sx={{ p: 2 }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
           <Tabs
@@ -394,7 +392,7 @@ export function AppointmentForm(props?: { dentistId?: number | ''; setDentistId?
               <TextField
                 fullWidth
                 label="Khách hàng"
-                placeholder="Tìm kiếm theo email hoặc số điện thoại (>=3 ký tự)"
+                placeholder="Tìm kiếm theo tên, email hoặc số điện thoại..."
                 InputLabelProps={{ shrink: true }}
                 variant="filled"
                 sx={inputStyles}
@@ -524,7 +522,7 @@ export function AppointmentForm(props?: { dentistId?: number | ''; setDentistId?
               <TextField
                 fullWidth
                 label="Khách hàng"
-                placeholder="Tìm kiếm theo email hoặc số điện thoại (>=3 ký tự)"
+                placeholder="Tìm kiếm theo tên, email hoặc số điện thoại..."
                 InputLabelProps={{ shrink: true }}
                 variant="filled"
                 sx={inputStyles}

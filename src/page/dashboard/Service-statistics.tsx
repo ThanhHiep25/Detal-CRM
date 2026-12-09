@@ -27,7 +27,7 @@ import {
 } from '@mui/material';
 
 import { motion } from 'framer-motion';
-import { ResponsiveContainer, BarChart, ComposedChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend, LabelList, Line, Cell } from 'recharts';
+import { ResponsiveContainer, BarChart, AreaChart, Area, PieChart, Pie, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend, LabelList, Cell } from 'recharts';
 import type { TooltipProps } from 'recharts';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { FaDollarSign, FaCalendarCheck, FaChartBar } from 'react-icons/fa';
@@ -86,6 +86,14 @@ const DichVuTK: React.FC = () => {
     const [showAllOverview, setShowAllOverview] = useState<boolean>(false);
     const [showAllServices, setShowAllServices] = useState<boolean>(false);
     const [showAllDentists, setShowAllDentists] = useState<boolean>(false);
+
+    // Advanced service filter & chart controls
+    const [activePreset, setActivePreset] = useState<'today' | '7d' | 'month' | 'quarter' | 'year' | 'all' | 'custom'>('month');
+    const [serviceSearch, setServiceSearch] = useState<string>('');
+    const [serviceSort, setServiceSort] = useState<'count' | 'revenue' | 'name'>('count');
+    const [serviceTopN, setServiceTopN] = useState<number>(10);
+    const [onlyWithBookings, setOnlyWithBookings] = useState<boolean>(false);
+    const [chartOrientation, setChartOrientation] = useState<'vertical' | 'horizontal' | 'donut'>('vertical');
 
     // Compare months feature: compare two months side-by-side
     const [compareMonthsEnabled, setCompareMonthsEnabled] = useState<boolean>(false);
@@ -325,6 +333,77 @@ const DichVuTK: React.FC = () => {
                 setAppliedStart(new Date(startDate + 'T00:00:00').toISOString());
                 setAppliedEnd(new Date(startDate + 'T23:59:59').toISOString());
             }
+        }
+    };
+
+    // Apply quick date preset
+    const applyQuickPreset = async (preset: 'today' | '7d' | 'month' | 'quarter' | 'year' | 'all') => {
+        setActivePreset(preset);
+        if (preset === 'all') {
+            await handleShowAllMonths();
+            return;
+        }
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const toYmd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const endStr = toYmd(now);
+        let startStr = endStr;
+
+        if (preset === 'today') {
+            setRangeMode('range');
+            setRangeType('day');
+            setStartDate(endStr);
+            await loadUsageByRange('day', endStr);
+            setAppliedStart(new Date(`${endStr}T00:00:00`).toISOString());
+            setAppliedEnd(new Date(`${endStr}T23:59:59`).toISOString());
+            return;
+        }
+        if (preset === '7d') {
+            const d7 = new Date(now);
+            d7.setDate(d7.getDate() - 6);
+            startStr = toYmd(d7);
+            setRangeMode('between');
+            setStartDate(startStr);
+            setEndDate(endStr);
+            const s = new Date(`${startStr}T00:00:00`).toISOString();
+            const e = new Date(`${endStr}T23:59:59`).toISOString();
+            await loadUsageBetween(s, e);
+            setAppliedStart(s);
+            setAppliedEnd(e);
+            return;
+        }
+        if (preset === 'month') {
+            startStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+            setRangeMode('range');
+            setRangeType('month');
+            setStartDate(startStr);
+            await loadUsageByRange('month', startStr);
+            setAppliedStart(new Date(`${startStr}T00:00:00`).toISOString());
+            setAppliedEnd(dayjs(startStr).endOf('month').toDate().toISOString());
+            return;
+        }
+        if (preset === 'quarter') {
+            const qStartMonth = Math.floor(now.getMonth() / 3) * 3;
+            const qStart = new Date(now.getFullYear(), qStartMonth, 1);
+            startStr = toYmd(qStart);
+            setRangeMode('between');
+            setStartDate(startStr);
+            setEndDate(endStr);
+            const s = new Date(`${startStr}T00:00:00`).toISOString();
+            const e = new Date(`${endStr}T23:59:59`).toISOString();
+            await loadUsageBetween(s, e);
+            setAppliedStart(s);
+            setAppliedEnd(e);
+            return;
+        }
+        if (preset === 'year') {
+            startStr = `${now.getFullYear()}-01-01`;
+            setRangeMode('range');
+            setRangeType('year');
+            setStartDate(startStr);
+            await loadUsageByRange('year', startStr);
+            setAppliedStart(new Date(`${startStr}T00:00:00`).toISOString());
+            setAppliedEnd(dayjs(startStr).endOf('year').toDate().toISOString());
         }
     };
 
@@ -570,13 +649,26 @@ const DichVuTK: React.FC = () => {
         totalPrice: completedRevenueByService[name] ?? 0,
     }));
 
+    // Filtered & sorted services for charts and tables
+    const filteredServices = useMemo(() => {
+        const q = serviceSearch.trim().toLowerCase();
+        return pieChartData
+            .filter(item => (!q || item.name.toLowerCase().includes(q)) && (!onlyWithBookings || item.count > 0))
+            .sort((a, b) => {
+                if (serviceSort === 'revenue') return b.totalPrice - a.totalPrice;
+                if (serviceSort === 'name') return a.name.localeCompare(b.name, 'vi');
+                return b.count - a.count;
+            });
+    }, [pieChartData, serviceSearch, onlyWithBookings, serviceSort]);
+
     // Overview table data (sorted by revenue) with optional "view all"
-    const sortedByRevenue = pieChartData.slice().sort((a, b) => b.totalPrice - a.totalPrice);
+    const sortedByRevenue = filteredServices.slice().sort((a, b) => b.totalPrice - a.totalPrice);
     const overviewTableData = showAllOverview ? sortedByRevenue : sortedByRevenue.slice(0, 10);
 
-    // Prepare data for a horizontal bar chart (top services) with optional view-all
-    const sortedServicesAll = pieChartData.slice().sort((a, b) => b.count - a.count);
-    const serviceBarData: ServiceData[] = showAllServices ? sortedServicesAll : sortedServicesAll.slice(0, 10);
+    // Prepare data for chart (top N or view-all)
+    const sortedServicesAll = filteredServices;
+    const effectiveLimit = showAllServices || serviceTopN === 0 ? sortedServicesAll.length : serviceTopN;
+    const serviceBarData: ServiceData[] = sortedServicesAll.slice(0, effectiveLimit);
 
     // Dentist table controls
     const [dentistSearch, setDentistSearch] = useState<string>('');
@@ -1306,25 +1398,29 @@ const DichVuTK: React.FC = () => {
     const totalRevenue = paymentMetrics.totalPaid > 0 ? paymentMetrics.totalPaid : pieChartData.reduce((sum, data) => sum + data.totalPrice, 0);
     const totalServices = Object.keys(serviceUsage).length;
 
-    // Color palette for services
+    // Harmonious modern palette for services
     const colorPalette = [
-        '#667eea', '#764ba2', '#f093fb', '#4facfe', '#00f2fe',
-        '#43e97b', '#38f9d7', '#fa709a', '#fee140', '#30b0fe',
-        '#a8edea', '#fed6e3', '#ff9a56', '#ff6b9d', '#c44569',
-        '#1dd1a1', '#10ac84', '#ee5a6f', '#f368e0', '#ff6348'
+        '#3b82f6', '#0d9488', '#6366f1', '#0ea5e9', '#10b981',
+        '#8b5cf6', '#f59e0b', '#ec4899', '#14b8a6', '#64748b',
+        '#2563eb', '#059669', '#4f46e5', '#0284c7', '#d97706'
     ];
-
-    // Custom Tooltip cho PieChart để hiển thị chi tiết hơn
-
 
     const CustomTooltip = ({ active, payload }: TooltipProps<number, string>) => {
         if (active && payload && payload.length) {
             const data = payload[0].payload as ServiceData;
             return (
-                <div className="bg-white p-3 border border-gray-300 rounded shadow-md">
-                    <p className="font-bold text-lg mb-1">{data.name}</p>
-                    <p className="text-sm">Lượt đặt: <span className="font-semibold text-blue-600">{data.count.toLocaleString()}</span></p>
-                    <p className="text-sm">Doanh thu: <span className="font-semibold text-green-600">{data.totalPrice.toLocaleString('vi-VN')} đ</span></p>
+                <div className="bg-white/95 backdrop-blur-sm p-3.5 border border-slate-200 rounded-xl shadow-lg min-w-[180px]">
+                    <p className="font-semibold text-sm text-slate-900 mb-1.5">{data.name}</p>
+                    <div className="space-y-1 text-xs">
+                        <p className="flex justify-between gap-4 text-slate-500">
+                            <span>Lượt đặt:</span>
+                            <span className="font-semibold text-blue-600 tabular-nums">{data.count.toLocaleString()}</span>
+                        </p>
+                        <p className="flex justify-between gap-4 text-slate-500">
+                            <span>Doanh thu:</span>
+                            <span className="font-semibold text-teal-600 tabular-nums">{data.totalPrice.toLocaleString('vi-VN')} đ</span>
+                        </p>
+                    </div>
                 </div>
             );
         }
@@ -1351,29 +1447,74 @@ const DichVuTK: React.FC = () => {
     return (
         <>
             <LocalizationProvider dateAdapter={AdapterDayjs}>
-                <div className="min-h-screen bg-gradient-to-br  rounded-xl from-gray-50 to-gray-100">
+                <div className="w-full space-y-5">
                     {/* Modern Header Section */}
-                    <div className="bg-gradient-to-r from-indigo-600 rounded-xl via-purple-600 to-pink-600 text-white px-4 sm:px-8 py-8 shadow-lg">
-                        <div className="max-w-7xl mx-auto">
-                            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                    <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-5 shadow-sm">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                            <div className="flex items-center gap-3.5">
+                                <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 flex-shrink-0">
+                                    <FaChartBar className="w-5 h-5" />
+                                </div>
                                 <div>
-                                    <h1 className="text-4xl sm:text-5xl font-bold mb-2">📊 Thống Kê Dịch Vụ</h1>
-                                    <p className="text-purple-100 text-sm sm:text-base">Phân tích chi tiết lượt đặt lịch, doanh thu và hiệu suất nhân viên</p>
+                                    <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Thống kê dịch vụ</h1>
+                                    <p className="text-slate-500 text-sm mt-0.5">Phân tích chi tiết lượt đặt lịch, doanh thu và hiệu suất nhân viên</p>
                                 </div>
-                                <div className="text-right">
-                                    <p className="text-purple-100 text-sm mb-1">Thời điểm cập nhật:</p>
-                                    <p className="text-white font-semibold">{currentTime}</p>
-                                </div>
+                            </div>
+                            <div className="sm:text-right bg-slate-50 border border-slate-200/70 rounded-xl px-3.5 py-2">
+                                <p className="text-slate-400 text-[11px] uppercase tracking-wider font-medium">Cập nhật lúc</p>
+                                <p className="text-slate-700 text-xs sm:text-sm font-semibold tabular-nums">{currentTime}</p>
                             </div>
                         </div>
                     </div>
 
-                    <div className="p-4 sm:p-8 max-w-8xl mx-auto">
-                        {/* Range controls - Modern Card Style */}
-                        <Card className="shadow-lg mb-6 border-0">
-                            <CardContent className="p-6">
-                                <Typography variant="h6" className="font-bold mb-4 text-gray-800">Bộ lọc thời gian</Typography>
-                                <Box className="flex flex-col sm:flex-row items-start sm:items-center mt-10 gap-3">
+                    <div className="w-full">
+                        {/* Range controls - Modern Advanced Filter Card */}
+                        <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm p-5 mb-4 space-y-4">
+                            {/* Quick time presets */}
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1.5">Nhanh:</span>
+                                    {([
+                                        { id: 'today', label: 'Hôm nay' },
+                                        { id: '7d', label: '7 ngày qua' },
+                                        { id: 'month', label: 'Tháng này' },
+                                        { id: 'quarter', label: 'Quý này' },
+                                        { id: 'year', label: 'Năm nay' },
+                                        { id: 'all', label: 'Tất cả' },
+                                    ] as const).map((p) => (
+                                        <button
+                                            key={p.id}
+                                            type="button"
+                                            onClick={() => applyQuickPreset(p.id)}
+                                            disabled={applyingRange}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                                                activePreset === p.id
+                                                    ? 'bg-slate-900 text-white shadow-sm'
+                                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+                                            }`}
+                                        >
+                                            {p.label}
+                                        </button>
+                                    ))}
+                                </div>
+                                <Button
+                                    variant="outlined"
+                                    size="small"
+                                    startIcon={<FileDownloadIcon />}
+                                    onClick={openExportMenu}
+                                    disabled={exportingXlsx}
+                                    sx={{ textTransform: 'none', fontWeight: 500, borderRadius: '10px', borderColor: '#e2e8f0', color: '#334155', '&:hover': { borderColor: '#cbd5e1', backgroundColor: '#f8fafc' } }}
+                                >
+                                    {exportingXlsx ? 'Đang xuất...' : 'Xuất Excel'}
+                                </Button>
+                                <Menu anchorEl={exportAnchorEl} open={Boolean(exportAnchorEl)} onClose={closeExportMenu}>
+                                    <MenuItem onClick={() => { closeExportMenu(); exportFullStatsXlsx(); }}>Xuất: Toàn bộ thống kê</MenuItem>
+                                    <MenuItem onClick={() => { closeExportMenu(); exportByDentistXlsx(); }}>Xuất: Theo nha sĩ</MenuItem>
+                                </Menu>
+                            </div>
+
+                            {/* Custom date range */}
+                            <Box className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-slate-100">
                                     <FormControl size="small" className="w-full sm:w-auto">
                                         <InputLabel id="range-mode-label">Chế độ</InputLabel>
                                         <Select
@@ -1444,144 +1585,159 @@ const DichVuTK: React.FC = () => {
                                         </>
                                     )}
 
-                                    <Button variant="contained" onClick={handleApply} disabled={applyingRange} sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', textTransform: 'none', fontWeight: 600 }}>
-                                        {applyingRange ? 'Áp dụng...' : 'Áp dụng'}
+                                    <Button variant="contained" onClick={() => { setActivePreset('custom'); handleApply(); }} disabled={applyingRange} sx={{ backgroundColor: '#0f172a', '&:hover': { backgroundColor: '#1e293b' }, textTransform: 'none', fontWeight: 600, borderRadius: '10px', boxShadow: 'none' }}>
+                                        {applyingRange ? 'Đang áp dụng...' : 'Áp dụng'}
                                     </Button>
-                                    <Button variant="outlined" onClick={handleResetFilters} disabled={applyingRange} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                                        Đặt lại bộ lọc
+                                    <Button variant="outlined" onClick={() => { setActivePreset('month'); setServiceSearch(''); setServiceSort('count'); setServiceTopN(10); setOnlyWithBookings(false); handleResetFilters(); }} disabled={applyingRange} sx={{ textTransform: 'none', fontWeight: 500, borderRadius: '10px', borderColor: '#e2e8f0', color: '#475569', '&:hover': { borderColor: '#cbd5e1', backgroundColor: '#f8fafc' } }}>
+                                        Đặt lại
                                     </Button>
-                                    <Button variant="outlined" onClick={handleShowAllMonths} disabled={applyingRange} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                                        Hiển thị tất cả các tháng
-                                    </Button>
-                                    <Button variant="outlined" startIcon={<FileDownloadIcon />} onClick={openExportMenu} disabled={exportingXlsx}>
-                                        {exportingXlsx ? 'Đang xuất...' : 'Xuất Excel'}
-                                    </Button>
-                                    <Menu anchorEl={exportAnchorEl} open={Boolean(exportAnchorEl)} onClose={closeExportMenu}>
-                                        <MenuItem onClick={() => { closeExportMenu(); exportFullStatsXlsx(); }}>Xuất: Toàn bộ thống kê</MenuItem>
-                                        <MenuItem onClick={() => { closeExportMenu(); exportByDentistXlsx(); }}>Xuất: Theo nha sĩ</MenuItem>
-                                    </Menu>
                                 </Box>
-                            </CardContent>
-                        </Card>
 
-                        {/* Compare section */}
-                        <Card className="shadow-lg mb-6 border-0">
-                            <CardContent className="p-6">
-                                <div className="flex items-center gap-3 mb-4">
-                                    <label className="flex items-center gap-2 text-sm cursor-pointer">
-                                        <input type="checkbox" checked={compareMonthsEnabled} onChange={(e) => setCompareMonthsEnabled(e.target.checked)} className="w-4 h-4" />
-                                        <span className="font-semibold text-gray-700">So sánh hai tháng</span>
-                                    </label>
+                            {/* Advanced service filters */}
+                            <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
+                                <input
+                                    type="text"
+                                    value={serviceSearch}
+                                    onChange={(e) => setServiceSearch(e.target.value)}
+                                    placeholder="Tìm kiếm tên dịch vụ..."
+                                    className="flex-1 min-w-[200px] border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-700 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-colors"
+                                />
+                                <select
+                                    value={serviceSort}
+                                    onChange={(e) => setServiceSort(e.target.value as 'count' | 'revenue' | 'name')}
+                                    className="border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-700 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                                >
+                                    <option value="count">Sắp xếp: Lượt đặt nhiều nhất</option>
+                                    <option value="revenue">Sắp xếp: Doanh thu cao nhất</option>
+                                    <option value="name">Sắp xếp: Tên (A-Z)</option>
+                                </select>
+                                <select
+                                    value={serviceTopN}
+                                    onChange={(e) => setServiceTopN(Number(e.target.value))}
+                                    className="border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-700 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                                >
+                                    <option value={5}>Top 5 dịch vụ</option>
+                                    <option value={10}>Top 10 dịch vụ</option>
+                                    <option value={0}>Tất cả dịch vụ</option>
+                                </select>
+                                <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none px-2">
+                                    <input
+                                        type="checkbox"
+                                        checked={onlyWithBookings}
+                                        onChange={(e) => setOnlyWithBookings(e.target.checked)}
+                                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                    />
+                                    Ẩn dịch vụ 0 lượt
+                                </label>
+                                <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none px-2">
+                                    <input
+                                        type="checkbox"
+                                        checked={compareMonthsEnabled}
+                                        onChange={(e) => setCompareMonthsEnabled(e.target.checked)}
+                                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                    />
+                                    So sánh 2 tháng
+                                </label>
+                            </div>
+
+                            {compareMonthsEnabled && (
+                                <div className="flex md:items-center md:flex-row flex-col gap-3 pt-3 border-t border-slate-100">
+                                    <DatePicker
+                                        label="Tháng A"
+                                        views={['year', 'month']}
+                                        openTo="month"
+                                        value={compareMonthA ? dayjs(compareMonthA + '-01') : null}
+                                        format="YYYY-MM"
+                                        onChange={(v) => { const d = v as unknown as Dayjs | null; setCompareMonthA(d ? d.format('YYYY-MM') : ''); }}
+                                        slotProps={{ textField: { size: 'small' } }}
+                                    />
+                                    <span className="text-slate-400 text-xs font-semibold uppercase">vs</span>
+                                    <DatePicker
+                                        label="Tháng B"
+                                        views={['year', 'month']}
+                                        openTo="month"
+                                        value={compareMonthB ? dayjs(compareMonthB + '-01') : null}
+                                        format="YYYY-MM"
+                                        onChange={(v) => { const d = v as unknown as Dayjs | null; setCompareMonthB(d ? d.format('YYYY-MM') : ''); }}
+                                        slotProps={{ textField: { size: 'small' } }}
+                                    />
+                                    <Button size="small" variant="contained" onClick={async () => { await loadComparisonMonths(compareMonthA, compareMonthB); }} disabled={compareLoading} sx={{ backgroundColor: '#0f172a', '&:hover': { backgroundColor: '#1e293b' }, textTransform: 'none', borderRadius: '8px', boxShadow: 'none' }}>{compareLoading ? 'Đang...' : 'So sánh'}</Button>
+                                    <Button size="small" variant="text" onClick={() => { setCompareMonthsEnabled(false); setServiceCompareData([]); }} sx={{ textTransform: 'none', color: '#64748b' }}>Hủy</Button>
+                                    {serviceCompareData && serviceCompareData.length > 0 && (
+                                        <Button size="small" color="primary" variant="contained" onClick={() => setCompareDialogOpen(true)} sx={{ textTransform: 'none', borderRadius: '8px', boxShadow: 'none' }}>Xem chi tiết</Button>
+                                    )}
                                 </div>
-                                {compareMonthsEnabled && (
-                                    <div className="flex md:items-center md:flex-row flex-col gap-3">
-                                        <DatePicker
-                                            label="Tháng A"
-                                            views={['year', 'month']}
-                                            openTo="month"
-                                            value={compareMonthA ? dayjs(compareMonthA + '-01') : null}
-                                            format="YYYY-MM"
-                                            onChange={(v) => { const d = v as unknown as Dayjs | null; setCompareMonthA(d ? d.format('YYYY-MM') : ''); }}
-                                            slotProps={{ textField: { size: 'small' } }}
-                                        />
-                                        <span className="text-gray-600 font-bold">vs</span>
-                                        <DatePicker
-                                            label="Tháng B"
-                                            views={['year', 'month']}
-                                            openTo="month"
-                                            value={compareMonthB ? dayjs(compareMonthB + '-01') : null}
-                                            format="YYYY-MM"
-                                            onChange={(v) => { const d = v as unknown as Dayjs | null; setCompareMonthB(d ? d.format('YYYY-MM') : ''); }}
-                                            slotProps={{ textField: { size: 'small' } }}
-                                        />
-                                        <Button size="small" variant="contained" onClick={async () => { await loadComparisonMonths(compareMonthA, compareMonthB); }} disabled={compareLoading} sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>{compareLoading ? 'Đang...' : 'So sánh'}</Button>
-                                        <Button size="small" variant="text" onClick={() => { setCompareMonthsEnabled(false); setServiceCompareData([]); }}>Hủy</Button>
-                                        {serviceCompareData && serviceCompareData.length > 0 && (
-                                            <Button size="small" color="primary" variant="contained" onClick={() => setCompareDialogOpen(true)}>Xem chi tiết</Button>
-                                        )}
-                                    </div>
-                                )}
-                            </CardContent>
-                        </Card>
-
-
+                            )}
+                        </div>
 
                         {/* Enhanced Metric Cards */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
                             {/* Card 1: Total Revenue */}
-                            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }}>
-                                <Card className="h-full shadow-lg border-l-4 border-blue-600 hover:shadow-xl transition-shadow duration-300">
-                                    <CardContent className="p-6">
-                                        <div className="flex items-start justify-between mb-4">
-                                            <div className="bg-blue-100 text-blue-600 p-3 rounded-lg">
-                                                <FaDollarSign className="text-2xl" />
-                                            </div>
-                                            <span className="text-green-600 text-sm font-semibold">↑ 12.5%</span>
+                            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }}>
+                                <div className="h-full bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                                            <FaDollarSign className="text-lg" />
                                         </div>
-                                        <Typography variant="body2" className="text-gray-500 mb-1">Tổng Doanh Thu</Typography>
-                                        <Typography variant="h5" className="font-bold text-gray-900 mb-2">
-                                            {totalRevenue.toLocaleString('vi-VN')} đ
-                                        </Typography>
-                                        <Typography variant="caption" className="text-gray-400">Từ tất cả dịch vụ</Typography>
-                                    </CardContent>
-                                </Card>
+                                        <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">↑ 12.5%</span>
+                                    </div>
+                                    <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Tổng doanh thu</p>
+                                    <p className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+                                        {totalRevenue.toLocaleString('vi-VN')} đ
+                                    </p>
+                                    <p className="text-xs text-slate-400 mt-1">Từ tất cả dịch vụ</p>
+                                </div>
                             </motion.div>
 
                             {/* Card 2: Total Bookings */}
-                            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-                                <Card className="h-full shadow-lg border-l-4 border-purple-600 hover:shadow-xl transition-shadow duration-300">
-                                    <CardContent className="p-6">
-                                        <div className="flex items-start justify-between mb-4">
-                                            <div className="bg-purple-100 text-purple-600 p-3 rounded-lg">
-                                                <FaCalendarCheck className="text-2xl" />
-                                            </div>
-                                            <span className="text-green-600 text-sm font-semibold">↑ 8.3%</span>
+                            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+                                <div className="h-full bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                            <FaCalendarCheck className="text-lg" />
                                         </div>
-                                        <Typography variant="body2" className="text-gray-500 mb-1">Tổng Lượt Đặt</Typography>
-                                        <Typography variant="h5" className="font-bold text-gray-900 mb-2">
-                                            {totalBookings.toLocaleString()}
-                                        </Typography>
-                                        <Typography variant="caption" className="text-gray-400">Lịch hẹn trong kỳ</Typography>
-                                    </CardContent>
-                                </Card>
+                                        <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">↑ 8.3%</span>
+                                    </div>
+                                    <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Tổng lượt đặt</p>
+                                    <p className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+                                        {totalBookings.toLocaleString()}
+                                    </p>
+                                    <p className="text-xs text-slate-400 mt-1">Lịch hẹn trong kỳ</p>
+                                </div>
                             </motion.div>
 
                             {/* Card 3: Active Services */}
-                            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-                                <Card className="h-full shadow-lg border-l-4 border-green-600 hover:shadow-xl transition-shadow duration-300">
-                                    <CardContent className="p-6">
-                                        <div className="flex items-start justify-between mb-4">
-                                            <div className="bg-green-100 text-green-600 p-3 rounded-lg">
-                                                <FaChartBar className="text-2xl" />
-                                            </div>
-                                            <span className="text-blue-600 text-sm font-semibold">= 0%</span>
+                            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+                                <div className="h-full bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+                                            <FaChartBar className="text-lg" />
                                         </div>
-                                        <Typography variant="body2" className="text-gray-500 mb-1">Dịch Vụ Hoạt Động</Typography>
-                                        <Typography variant="h5" className="font-bold text-gray-900 mb-2">
-                                            {totalServices.toLocaleString()}
-                                        </Typography>
-                                        <Typography variant="caption" className="text-gray-400">Trong hệ thống</Typography>
-                                    </CardContent>
-                                </Card>
+                                        <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">= 0%</span>
+                                    </div>
+                                    <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Dịch vụ hoạt động</p>
+                                    <p className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+                                        {totalServices.toLocaleString()}
+                                    </p>
+                                    <p className="text-xs text-slate-400 mt-1">Trong hệ thống</p>
+                                </div>
                             </motion.div>
 
                             {/* Card 4: Avg Revenue Per Service */}
-                            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-                                <Card className="h-full shadow-lg border-l-4 border-pink-600 hover:shadow-xl transition-shadow duration-300">
-                                    <CardContent className="p-6">
-                                        <div className="flex items-start justify-between mb-4">
-                                            <div className="bg-pink-100 text-pink-600 p-3 rounded-lg">
-                                                <FaDollarSign className="text-2xl" />
-                                            </div>
-                                            <span className="text-yellow-600 text-sm font-semibold">↓ 3.2%</span>
+                            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+                                <div className="h-full bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                                            <FaDollarSign className="text-lg" />
                                         </div>
-                                        <Typography variant="body2" className="text-gray-500 mb-1">Trung Bình/Dịch Vụ</Typography>
-                                        <Typography variant="h5" className="font-bold text-gray-900 mb-2">
-                                            {totalServices ? (totalRevenue / totalServices).toLocaleString('vi-VN') : 0} đ
-                                        </Typography>
-                                        <Typography variant="caption" className="text-gray-400">Doanh thu trung bình</Typography>
-                                    </CardContent>
-                                </Card>
+                                        <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700">↓ 3.2%</span>
+                                    </div>
+                                    <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Trung bình/Dịch vụ</p>
+                                    <p className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+                                        {totalServices ? (totalRevenue / totalServices).toLocaleString('vi-VN') : 0} đ
+                                    </p>
+                                    <p className="text-xs text-slate-400 mt-1">Doanh thu trung bình</p>
+                                </div>
                             </motion.div>
                         </div>
 
@@ -1612,163 +1768,235 @@ const DichVuTK: React.FC = () => {
                             </motion.div>
                         )}
 
+                        {/* Main Charts Grid */}
+                        <div className={`grid grid-cols-1 ${dailyRevenueTrend && dailyRevenueTrend.length > 0 ? 'xl:grid-cols-2' : ''} gap-5 mb-5`}>
                         {/* Daily Revenue Trend from Payments */}
                         {dailyRevenueTrend && dailyRevenueTrend.length > 0 && (
-                            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="mb-8">
-                                <Card className="shadow-lg">
-                                    <CardContent className="p-6">
-                                        <div className="flex items-center justify-between mb-6">
-                                            <Typography variant="h6" className="font-bold text-gray-800">
-                                                Xu Hướng Doanh Thu Theo Ngày
-                                            </Typography>
-                                            <Chip 
-                                                label={`${successfulTransactions.length} giao dịch thành công`} 
-                                                color="success" 
-                                                size="small" 
-                                            />
+                            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="h-full">
+                                <div className="h-full bg-white border border-slate-200/80 rounded-2xl shadow-sm p-5 flex flex-col justify-between">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+                                        <div>
+                                            <h2 className="text-base font-semibold text-slate-900">Xu hướng doanh thu theo ngày</h2>
+                                            <p className="text-xs text-slate-500 mt-0.5">Tổng hợp từ các giao dịch thanh toán thành công</p>
                                         </div>
-                                        <div className="mb-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                            <div className="p-3 bg-gradient-to-r from-green-50 to-green-100 rounded-lg">
-                                                <Typography variant="body2" className="text-gray-600">Tổng thanh toán</Typography>
-                                                <Typography variant="h6" className="font-bold text-green-700">
-                                                    {paymentMetrics.totalPaid.toLocaleString('vi-VN')} đ
-                                                </Typography>
+                                        <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
+                                            {successfulTransactions.length} giao dịch thành công
+                                        </span>
+                                    </div>
+                                    <div className="mb-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div className="p-3.5 bg-slate-50/80 border border-slate-100 rounded-xl">
+                                            <p className="text-xs font-medium text-slate-500">Tổng thanh toán</p>
+                                            <p className="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">
+                                                {paymentMetrics.totalPaid.toLocaleString('vi-VN')} đ
+                                            </p>
+                                        </div>
+                                        <div className="p-3.5 bg-slate-50/80 border border-slate-100 rounded-xl">
+                                            <p className="text-xs font-medium text-slate-500">Tỉ lệ thành công</p>
+                                            <p className="text-lg font-bold text-emerald-600 mt-0.5 tabular-nums">
+                                                {paymentMetrics.successRate.toFixed(1)}%
+                                            </p>
+                                        </div>
+                                        <div className="p-3.5 bg-slate-50/80 border border-slate-100 rounded-xl">
+                                            <p className="text-xs font-medium text-slate-500">Giá trị trung bình</p>
+                                            <p className="text-lg font-bold text-blue-600 mt-0.5 tabular-nums">
+                                                {paymentMetrics.avgTicket.toLocaleString('vi-VN')} đ
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div style={{ width: '100%', height: 300 }}>
+                                        <ResponsiveContainer width="100%" height={300}>
+                                            <AreaChart 
+                                                data={dailyRevenueTrend} 
+                                                margin={{ top: 10, right: 20, left: 10, bottom: 35 }}
+                                            >
+                                                <defs>
+                                                    <linearGradient id="revenueAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                                                        <stop offset="5%" stopColor="#0d9488" stopOpacity={0.28} />
+                                                        <stop offset="95%" stopColor="#0d9488" stopOpacity={0.0} />
+                                                    </linearGradient>
+                                                </defs>
+                                                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                                                <XAxis 
+                                                    dataKey="date" 
+                                                    angle={-30} 
+                                                    textAnchor="end" 
+                                                    height={48} 
+                                                    axisLine={false}
+                                                    tickLine={false}
+                                                    tick={{ fontSize: 11, fill: '#64748b' }}
+                                                />
+                                                <YAxis 
+                                                    axisLine={false}
+                                                    tickLine={false}
+                                                    tick={{ fontSize: 11, fill: '#64748b' }}
+                                                    tickFormatter={(val) => `${(val / 1000000).toFixed(1)}M`}
+                                                />
+                                                <Tooltip 
+                                                    formatter={(value: number) => [
+                                                        `${value.toLocaleString('vi-VN')} đ`,
+                                                        'Doanh thu'
+                                                    ]}
+                                                    labelFormatter={(label) => `Ngày: ${label}`}
+                                                    contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}
+                                                    cursor={{ stroke: '#0d9488', strokeWidth: 1, strokeDasharray: '4 4' }}
+                                                />
+                                                <Area 
+                                                    type="monotone" 
+                                                    dataKey="revenue" 
+                                                    name="Doanh thu" 
+                                                    stroke="#0d9488" 
+                                                    strokeWidth={2.5}
+                                                    fill="url(#revenueAreaGrad)"
+                                                    dot={{ fill: '#ffffff', stroke: '#0d9488', strokeWidth: 2, r: 4 }}
+                                                    activeDot={{ r: 6, fill: '#0d9488', stroke: '#ffffff', strokeWidth: 2 }}
+                                                />
+                                            </AreaChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                    <div className="mt-4 p-3.5 bg-slate-50/80 border border-slate-100 rounded-xl">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                                            <div className="flex items-center justify-between sm:block">
+                                                <span className="text-xs text-slate-500 block">Thanh toán VNPAY</span>
+                                                <span className="font-semibold text-slate-800 tabular-nums">
+                                                    {paymentMetrics.vnpayCount} giao dịch ({paymentMetrics.vnpayTotal.toLocaleString('vi-VN')} đ)
+                                                </span>
                                             </div>
-                                            <div className="p-3 bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg">
-                                                <Typography variant="body2" className="text-gray-600">Tỉ lệ thành công</Typography>
-                                                <Typography variant="h6" className="font-bold text-blue-700">
-                                                    {paymentMetrics.successRate.toFixed(1)}%
-                                                </Typography>
-                                            </div>
-                                            <div className="p-3 bg-gradient-to-r from-purple-50 to-purple-100 rounded-lg">
-                                                <Typography variant="body2" className="text-gray-600">Giá trị trung bình</Typography>
-                                                <Typography variant="h6" className="font-bold text-purple-700">
-                                                    {paymentMetrics.avgTicket.toLocaleString('vi-VN')} đ
-                                                </Typography>
+                                            <div className="flex items-center justify-between sm:block">
+                                                <span className="text-xs text-slate-500 block">Thanh toán tiền mặt</span>
+                                                <span className="font-semibold text-slate-800 tabular-nums">
+                                                    {paymentMetrics.cashCount} giao dịch ({paymentMetrics.cashTotal.toLocaleString('vi-VN')} đ)
+                                                </span>
                                             </div>
                                         </div>
-                                        <div style={{ width: '100%', height: 350 }}>
-                                            <ResponsiveContainer width="100%" height={350}>
-                                                <ComposedChart 
-                                                    data={dailyRevenueTrend} 
-                                                    margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
-                                                >
-                                                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                                                    <XAxis 
-                                                        dataKey="date" 
-                                                        angle={-45} 
-                                                        textAnchor="end" 
-                                                        height={60} 
-                                                        tick={{ fontSize: 11 }}
-                                                    />
-                                                    <YAxis 
-                                                        tick={{ fontSize: 12 }}
-                                                        tickFormatter={(val) => `${(val / 1000000).toFixed(1)}M`}
-                                                    />
-                                                    <Tooltip 
-                                                        formatter={(value: number) => [
-                                                            `${value.toLocaleString('vi-VN')} đ`,
-                                                            'Doanh thu'
-                                                        ]}
-                                                        labelFormatter={(label) => `Ngày: ${label}`}
-                                                        cursor={{ fill: 'rgba(0,0,0,0.05)' }}
-                                                    />
-                                                    <Legend />
-                                                    <Bar 
-                                                        dataKey="revenue" 
-                                                        name="Doanh thu" 
-                                                        fill="#667eea" 
-                                                        opacity={0.3}
-                                                        radius={[8, 8, 0, 0]}
-                                                    />
-                                                    <Line 
-                                                        type="monotone" 
-                                                        dataKey="revenue" 
-                                                        name="Xu hướng" 
-                                                        stroke="#667eea" 
-                                                        strokeWidth={3}
-                                                        dot={{ fill: '#667eea', r: 4 }}
-                                                        activeDot={{ r: 6 }}
-                                                    />
-                                                </ComposedChart>
-                                            </ResponsiveContainer>
-                                        </div>
-                                        <div className="mt-4 p-4 bg-gray-50 rounded-lg">
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div>
-                                                    <Typography variant="body2" className="text-gray-600 mb-2">Thanh toán VNPAY</Typography>
-                                                    <Typography variant="body1" className="font-semibold text-gray-800">
-                                                        {paymentMetrics.vnpayCount} giao dịch ({paymentMetrics.vnpayTotal.toLocaleString('vi-VN')} đ)
-                                                    </Typography>
-                                                </div>
-                                                <div>
-                                                    <Typography variant="body2" className="text-gray-600 mb-2">Thanh toán tiền mặt</Typography>
-                                                    <Typography variant="body1" className="font-semibold text-gray-800">
-                                                        {paymentMetrics.cashCount} giao dịch ({paymentMetrics.cashTotal.toLocaleString('vi-VN')} đ)
-                                                    </Typography>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </CardContent>
-                                </Card>
+                                    </div>
+                                </div>
                             </motion.div>
                         )}
 
-                        <div className="mb-8">
-                            <Card className="shadow-lg">
-                                <CardContent className="p-6">
-                                    <div className="flex items-center justify-between mb-6">
-                                        <Typography variant="h6" className="font-bold text-gray-800">Phân Bố Dịch Vụ Theo Lượt Đặt Lịch</Typography>
-                                        <Chip label={`${serviceBarData.length} dịch vụ`} color="primary" size="small" />
+                        <div className="h-full">
+                            <div className="h-full bg-white border border-slate-200/80 rounded-2xl shadow-sm p-5">
+                                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                                    <div>
+                                        <h2 className="text-base font-semibold text-slate-900">Phân bố dịch vụ theo lượt đặt lịch</h2>
+                                        <p className="text-xs text-slate-500 mt-0.5">Thống kê số lượt đặt theo từng dịch vụ</p>
                                     </div>
-                                    <div ref={serviceChartRef} style={{ width: '100%', height: 380 }}>
-                                        <ResponsiveContainer width="100%" height={380}>
-                                            <BarChart
-                                                data={serviceBarData}
-                                                margin={{ top: 20, right: 30, left: 20, bottom: 80 }}
+                                    <div className="flex items-center gap-2">
+                                        <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => setChartOrientation('vertical')}
+                                                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${chartOrientation === 'vertical' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                                             >
-                                                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                                                <XAxis dataKey="name" interval={0} angle={-45} textAnchor="end" height={80} tick={{ fontSize: 11 }} />
-                                                <YAxis tick={{ fontSize: 12 }} />
-                                                <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(0,0,0,0.05)' }} />
-                                                <Bar dataKey="count" name="Lượt đặt" radius={[8, 8, 0, 0]}>
-                                                    {serviceBarData.map((_, index) => (
-                                                        <Cell key={`cell-${index}`} fill={colorPalette[index % colorPalette.length]} />
-                                                    ))}
-                                                    <LabelList dataKey="count" position="top" formatter={(val: number) => val.toLocaleString()} />
-                                                </Bar>
-                                            </BarChart>
+                                                Cột dọc
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setChartOrientation('horizontal')}
+                                                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${chartOrientation === 'horizontal' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                                            >
+                                                Cột ngang
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setChartOrientation('donut')}
+                                                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${chartOrientation === 'donut' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                                            >
+                                                Donut
+                                            </button>
+                                        </div>
+                                        <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                            {serviceBarData.length} dịch vụ
+                                        </span>
+                                    </div>
+                                </div>
+                                    <div ref={serviceChartRef} style={{ width: '100%', height: chartOrientation === 'horizontal' ? Math.max(320, serviceBarData.length * 42) : 360 }}>
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            {chartOrientation === 'donut' ? (
+                                                <PieChart>
+                                                    <Pie
+                                                        data={serviceBarData}
+                                                        dataKey="count"
+                                                        nameKey="name"
+                                                        cx="50%"
+                                                        cy="50%"
+                                                        innerRadius={78}
+                                                        outerRadius={128}
+                                                        paddingAngle={3}
+                                                        cornerRadius={6}
+                                                    >
+                                                        {serviceBarData.map((_, index) => (
+                                                            <Cell key={`cell-${index}`} fill={colorPalette[index % colorPalette.length]} />
+                                                        ))}
+                                                    </Pie>
+                                                    <Tooltip content={<CustomTooltip />} />
+                                                </PieChart>
+                                            ) : chartOrientation === 'horizontal' ? (
+                                                <BarChart
+                                                    data={serviceBarData}
+                                                    layout="vertical"
+                                                    margin={{ top: 10, right: 35, left: 10, bottom: 10 }}
+                                                >
+                                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                                                    <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                                                    <YAxis type="category" dataKey="name" width={170} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#334155' }} />
+                                                    <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(15,23,42,0.04)' }} />
+                                                    <Bar dataKey="count" name="Lượt đặt" radius={[0, 6, 6, 0]} barSize={22}>
+                                                        {serviceBarData.map((_, index) => (
+                                                            <Cell key={`cell-${index}`} fill={colorPalette[index % colorPalette.length]} />
+                                                        ))}
+                                                        <LabelList dataKey="count" position="right" style={{ fontSize: 11, fill: '#475569', fontWeight: 600 }} formatter={(val: number) => val.toLocaleString()} />
+                                                    </Bar>
+                                                </BarChart>
+                                            ) : (
+                                                <BarChart
+                                                    data={serviceBarData}
+                                                    margin={{ top: 20, right: 20, left: 10, bottom: 75 }}
+                                                >
+                                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                                                    <XAxis dataKey="name" interval={0} angle={-35} textAnchor="end" height={75} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                                                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                                                    <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(15,23,42,0.04)' }} />
+                                                    <Bar dataKey="count" name="Lượt đặt" radius={[6, 6, 0, 0]} maxBarSize={48}>
+                                                        {serviceBarData.map((_, index) => (
+                                                            <Cell key={`cell-${index}`} fill={colorPalette[index % colorPalette.length]} />
+                                                        ))}
+                                                        <LabelList dataKey="count" position="top" style={{ fontSize: 11, fill: '#475569', fontWeight: 600 }} formatter={(val: number) => val.toLocaleString()} />
+                                                    </Bar>
+                                                </BarChart>
+                                            )}
                                         </ResponsiveContainer>
                                     </div>
-                                    {/* Color legend */}
-                                    <div className="mt-6 p-4 bg-gray-50 rounded-lg">
-                                        <Typography variant="body2" className="font-semibold text-gray-700 mb-3">Chú thích màu sắc:</Typography>
-                                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                                            {serviceBarData.map((item, idx) => (
-                                                <div key={idx} className="flex items-center gap-2">
-                                                    <div 
-                                                        className="w-4 h-4 rounded" 
-                                                        style={{ backgroundColor: colorPalette[idx % colorPalette.length] }}
-                                                    ></div>
-                                                    <span className="text-xs text-gray-600 truncate">{item.name}</span>
-                                                </div>
-                                            ))}
+                                    {/* Color legend only shown in Donut mode to avoid redundancy */}
+                                    {chartOrientation === 'donut' && (
+                                        <div className="mt-4 p-4 bg-slate-50/80 border border-slate-100 rounded-xl">
+                                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Chú thích dịch vụ</p>
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                                                {serviceBarData.map((item, idx) => (
+                                                    <div key={idx} className="flex items-center gap-2">
+                                                        <div 
+                                                            className="w-3 h-3 rounded-sm flex-shrink-0" 
+                                                            style={{ backgroundColor: colorPalette[idx % colorPalette.length] }}
+                                                        ></div>
+                                                        <span className="text-xs text-slate-600 truncate">{item.name}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
                                         </div>
-                                    </div>
-                                </CardContent>
-                            </Card>
+                                    )}
+                            </div>
+                        </div>
                         </div>
 
                         {/* Tabs for different views */}
-                        <div className="mb-6">
-                            <Box sx={{ borderBottom: '2px solid #f0f0f0', mb: 3 }}>
+                        <div className="mb-4">
+                            <Box sx={{ borderBottom: '1px solid #e2e8f0' }}>
                                 <Tabs value={tab} onChange={(_, v) => setTab(v)} aria-label="views" sx={{
-                                    '& .MuiTabs-indicator': { background: 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)', height: 3 },
-                                    '& .MuiTab-root': { fontWeight: 600, fontSize: '1rem', textTransform: 'none', color: '#9ca3af', '&.Mui-selected': { color: '#667eea' } }
+                                    '& .MuiTabs-indicator': { backgroundColor: '#0f172a', height: 2.5, borderRadius: '2px' },
+                                    '& .MuiTab-root': { fontWeight: 600, fontSize: '0.9rem', textTransform: 'none', color: '#64748b', '&.Mui-selected': { color: '#0f172a' } }
                                 }}>
-                                    <Tab label=" Tổng Quan" />
-                                    <Tab label=" Theo Dịch Vụ" />
-                                    <Tab label=" Theo Nha Sĩ" />
+                                    <Tab label="Tổng Quan" />
+                                    <Tab label="Theo Dịch Vụ" />
+                                    <Tab label="Theo Nha Sĩ" />
                                 </Tabs>
                             </Box>
                         </div>
