@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Users, Download, RefreshCw, Plus, X, Phone, MapPin, Building2 } from 'lucide-react';
 import {
   Box, Card, CardContent, CardActions, Button, Grid, Typography, ToggleButton, ToggleButtonGroup,
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Dialog, DialogTitle, DialogContent, DialogActions,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, CircularProgress, Checkbox, FormControlLabel, FormControl, InputLabel, Select, MenuItem, IconButton,
   Avatar, InputAdornment, Tooltip, Chip, Stack
 } from '@mui/material';
@@ -12,14 +12,12 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ArrowBackIosNewIcon from '@mui/icons-material/ArrowBackIosNew';
 import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
-import { grey } from '@mui/material/colors';
 import { toast } from 'react-toastify';
 import { http } from '@/services/http';
 import { UserAPI, ApiResponse, UserListItem, UserProfile } from '@/services/user';
 import { getOccupations, getNationalities, getCustomerGroups } from '@/services/lookups';
 import { BranchAPI } from '@/services/branches';
 import { IdCardIcon, ListIcon } from 'lucide-react';
-import { FaSync } from 'react-icons/fa';
 
 export function CustomerList() {
   const [view, setView] = useState<'table' | 'cards'>('table');

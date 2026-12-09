@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
-import { Box, Paper, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, List, ListItem, ListItemText, Divider, useMediaQuery, useTheme, Grid, Stack, Chip } from '@mui/material';
+import { Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, useMediaQuery, useTheme, Grid } from '@mui/material';
 import { DateCalendar } from '@mui/x-date-pickers';
 import { PickersDay, PickersDayProps } from '@mui/x-date-pickers/PickersDay';
 // calendar grid implemented locally

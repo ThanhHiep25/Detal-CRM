@@ -14,10 +14,8 @@ import {
   RadioGroup,
   Select,
   TextField,
-  Typography,
   Box,
 } from '@mui/material';
-import { grey } from '@mui/material/colors';
 import { toast } from 'react-toastify';
 import { UserAPI, type UserListItem } from '../../services/user';
 import { DepartmentAPI, type Department } from '../../services/departments';

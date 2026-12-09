@@ -40,9 +40,7 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import AddIcon from '@mui/icons-material/Add';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import PersonIcon from '@mui/icons-material/Person';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
@@ -508,15 +506,6 @@ export default function Consultation() {
     }
   };
 
-  const getStatusVariant = (status?: string) => {
-    const s = (status || '').toString().toLowerCase();
-    if (s === 'confirmed') return 'success' as const;
-    if (s === 'pending') return 'warning' as const;
-    if (s === 'cancelled') return 'default' as const;
-    if (s === 'completed' || s === 'complete') return 'info' as const;
-    return 'default' as const;
-  };
-
   const getStatusLabel = (status?: string) => {
     if (!status) return 'UNKNOWN';
     return status.toString().toUpperCase();
@@ -948,7 +937,7 @@ export default function Consultation() {
                           <div className="text-xs text-slate-700 tabular-nums">{it.customerPhone || it.customer?.phone || '-'}</div>
                           <div className="text-xs text-slate-500 truncate max-w-[160px]">{it.customerEmail || it.customer?.email || ''}</div>
                         </TableCell>
-                        <TableCell sx={{ color: '#334155', whiteSpace: 'nowrap' }}>{it.dentist?.name || it.dentistName || '-'}</TableCell>
+                        <TableCell sx={{ color: '#334155', whiteSpace: 'nowrap' }}>{it.dentist?.name || '-'}</TableCell>
                         <TableCell sx={{ fontWeight: 500, color: '#0f172a', whiteSpace: 'nowrap' }}>{it.service?.name || '-'}</TableCell>
                         <TableCell>
                           {(it.branch?.name) ? (

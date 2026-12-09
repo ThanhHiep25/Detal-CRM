@@ -27,7 +27,7 @@ import {
 } from '@mui/material';
 
 import { motion } from 'framer-motion';
-import { ResponsiveContainer, BarChart, AreaChart, Area, PieChart, Pie, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend, LabelList, Cell } from 'recharts';
+import { ResponsiveContainer, ComposedChart, Line, BarChart, AreaChart, Area, PieChart, Pie, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend, LabelList, Cell } from 'recharts';
 import type { TooltipProps } from 'recharts';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { FaDollarSign, FaCalendarCheck, FaChartBar } from 'react-icons/fa';
