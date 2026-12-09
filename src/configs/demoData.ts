@@ -460,11 +460,19 @@ export function handleDemoMutation(method: string, rawUrl?: string, payload?: un
     const endIso = !Number.isNaN(endDate.getTime())
       ? `${endDate.getFullYear()}-${pad(endDate.getMonth() + 1)}-${pad(endDate.getDate())}T${pad(endDate.getHours())}:${pad(endDate.getMinutes())}:00`
       : startIso;
+    const branch = demoBranches.find((b) => b.id === Number(body?.branchId)) || demoBranches[0];
     const created = {
       id: nextId,
+      label: String(body?.label || "Mới"),
+      customerId: Number(body?.customerId || 0),
       customerName: String(body?.customerName || body?.fullName || "Khách hàng mới"),
+      customerPhone: String(body?.customerPhone || body?.phone || ""),
+      customerEmail: String(body?.customerEmail || body?.email || ""),
       dentistId: dentist.id,
       dentistName: dentist.name,
+      assistantName: String(body?.assistantName || ""),
+      branchId: branch.id,
+      branchName: branch.name,
       serviceId: service.id,
       serviceName: service.name,
       scheduledTime: startIso,
@@ -472,6 +480,9 @@ export function handleDemoMutation(method: string, rawUrl?: string, payload?: un
       durationMinutes: dur,
       status: "CONFIRMED",
       price: service.price,
+      servicePrice: service.price,
+      serviceTotalPrice: service.price,
+      notes: String(body?.notes || ""),
     };
     demoAppointments.unshift(created);
     return { success: true, message: "Đã tạo lịch hẹn (Demo)", data: created };
@@ -506,14 +517,21 @@ export function handleDemoMutation(method: string, rawUrl?: string, payload?: un
 
   if ((path === "/api/users" || path === "/api/auth/register") && method === "post") {
     const nextId = demoUsers.reduce((m, u) => Math.max(m, u.id), 0) + 1;
+    const phoneStr = String(body?.phone || "");
     const created = {
       id: nextId,
       username: String(body?.username || `khach_${nextId}`),
       fullName: String(body?.fullName || body?.username || "Khách hàng mới"),
       email: String(body?.email || ""),
-      phone: String(body?.phone || ""),
+      phone: phoneStr,
       role: "ROLE_CUSTOMER",
-      active: true,
+      enabled: true,
+      createdAt: new Date().toISOString(),
+      profile: {
+        phone: phoneStr,
+        address: String(body?.address || ""),
+        branchId: Number(body?.branchId || 1),
+      },
     };
     demoUsers.unshift(created);
     return { success: true, message: "Đã tạo khách hàng (Demo)", data: created };
